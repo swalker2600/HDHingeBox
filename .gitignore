@@ -1,0 +1,8 @@
+*.stl
+*.3mf
+*.amf
+*.off
+*.csg
+*.gcode
+.DS_Store
+*~
