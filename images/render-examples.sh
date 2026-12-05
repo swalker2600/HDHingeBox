@@ -53,7 +53,7 @@ render power-distribution -D 'inplace=true' $FRONT \
 			(x == 0) ? "PWR" : (x < 0) ? str(x+3) : str(x+2), 5, true]],
 		for(x=[-depth/2+12:8:depth/2-12]) [enable,"base",sLeft,-x,-6,90,"usbc"],
 		for(x=[-depth/2+12:8:depth/2-12]) [enable,"base",sRight,-x,-6,90,"usbc"],
-		[enable,"top",sTop,0,0,0,"slots",[3,30,12,true]]
+		[enable,"top",sTop,0,0,0,"slots",[3,80,5,false]]
 	]' \
 	-D 'addons=[]'
 
