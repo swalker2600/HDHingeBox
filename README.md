@@ -71,7 +71,7 @@ for(x=[-width/2+10:10:width/2-10])
 | `display1602` | none (16x2 LCD) |
 | `display-encoder` | none (OLED + encoder board, needs a wall of 5.2 mm or more) |
 | `button` | `[rows, cols, span, scale, sides]`: print-in-place buttons for 6x6 micro switches |
-| `holes` | `[size, width, depth, shift]`: 1, 2 or 4 holes in a rectangle |
+| `holes` | `[size, width, depth, shift]`: 1 hole (no width/depth), 2 holes (width or depth), or 4 holes (both) |
 | `cylinder` | `[diameter, halo]` |
 | `cube` | `[w, d, h, halo]` |
 | `window` | `[w, d, radius]` |

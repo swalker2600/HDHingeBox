@@ -24,13 +24,16 @@ function fanHoleSpacing(size) =
 
 // ---------------------------------------------------------------
 // holes - 1, 2 or 4 holes in a width x depth rectangle pattern
-// leave width or depth at 0.0001 to get a single row/column
+//   width only      -> 2 holes side by side
+//   depth only      -> 2 holes front to back
+//   width and depth -> 4 holes
+//   neither         -> 1 hole at the center
 // ---------------------------------------------------------------
-module holes(width=0.0001, depth=0.0001, height=100, size=3.5, countersunk=0,
+module holes(width=0, depth=0, height=100, size=3.5, countersunk=0,
              spin=0, rotatehole=0, fn=60, taper=false, center=true) {
 	rotate([0,0,spin])
-		for(x=[-width/2:width:width/2])
-		for(y=[-depth/2:depth:depth/2])
+		for(x=(width) ? [-width/2, width/2] : [0])
+		for(y=(depth) ? [-depth/2, depth/2] : [0])
 			translate([x,y,0]) {
 				rotate([0,0,rotatehole])
 					if(!taper)

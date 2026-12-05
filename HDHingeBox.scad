@@ -642,15 +642,14 @@ module twistCage(ws,width,depth,boardThickness) {
 module aoStandoffs(ws,height,holeSize,width,depth,bore=true) {
 	h  = (height)   ? height   : 5;
 	hs = (holeSize) ? holeSize : 2.8;
-	d  = (depth)    ? depth    : 0.0001;
 	t  = tan(30) * (h+hs+2);
 
 	translate([0,0,ws-0.001])
 		difference() {
-			holes(width=width,depth=d,size=hs+2,taper=-t,height=h,center=false);
+			holes(width=width,depth=depth,size=hs+2,taper=-t,height=h,center=false);
 
 			if(bore)
-				holes(width=width,depth=d,size=hs,height=h+0.01,center=false);
+				holes(width=width,depth=depth,size=hs,height=h+0.01,center=false);
 		}
 }
 
@@ -789,7 +788,7 @@ module coLidLip(ws,top) {
 
 module coHoles(ws,width,depth,shift,size) {
 	translate([0,0,ws/2+((shift) ? shift : 0)])
-		holes(width=(width) ? width : 0.0001, depth=(depth) ? depth : 0.0001, size=size, height=ws+0.1);
+		holes(width=width, depth=depth, size=size, height=ws+0.1);
 }
 
 module coCylinder(ws,d,halo) {
