@@ -64,7 +64,7 @@ topHeight  = 15;
 baseHeight = 27;
 height     = topHeight + baseHeight;
 
-iradius  = 3;      // inside corner radius
+iradius  = 4.2;    // inside corner radius (>= supportRadius, 4.2 for 6mm magnets)
 chamfer  = 0.5;    // outside edge chamfer
 ichamfer = 0.5;    // inside edge chamfer
 
