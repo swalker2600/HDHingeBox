@@ -912,14 +912,22 @@ module coDisplay_1602(ws) {
 	holes(width=75,depth=31,size=3.5,height=ws+10);
 }
 
+/*
+	A row of slots, spaced dia*3 apart.
+	vertical = true:  slots run along y, the row runs along x
+	vertical = false: slots run along x, the row runs along y
+*/
 module coSlots(ws,dia,length,count,vertical=true) {
-	for(i=[1:count])
-		translate([-(count*dia*3)/2 + i*dia*3 - (dia*3)/2, 0, ws/2])
+	for(i=[1:count]) {
+		offset = -(count*dia*3)/2 + i*dia*3 - (dia*3)/2;
+
+		translate([(vertical) ? offset : 0, (vertical) ? 0 : offset, ws/2])
 			hull()
 				if(vertical)
 					holes(depth=length,size=dia,height=ws+0.1,fn=4);
 				else
 					holes(width=length,size=dia,height=ws+0.1,fn=4);
+	}
 }
 
 /*

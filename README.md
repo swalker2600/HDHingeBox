@@ -6,6 +6,19 @@ Set the inside width, depth and height, the corner radius and chamfers, and you 
 
 ![license](https://img.shields.io/badge/license-GPLv3-blue)
 
+## Examples
+
+| | |
+|---|---|
+| ![Default box laid out for printing](images/default.png) | ![Default box closed](images/default-closed.png) |
+| **Default settings**, laid out for printing: hinged lid, magnet closers, 1.3" OLED in the lid, XT60 ports on both ends. | **The same box closed** (`inplace = true`). |
+| ![Sloped controller box](images/sloped-controller.png) | ![Power distribution box](images/power-distribution.png) |
+| **Sloped controller**: 15° lid (`angle = 15`) with an OLED + encoder cutout, front vents, USB-C and a power button on the back. | **Power distribution**: a `for` loop makes a row of labelled XT60 ports, with side vents and lid slots. |
+| ![Button panel box](images/button-panel.png) | ![Board cages inside the base](images/board-cages.png) |
+| **Button panel**: 2.42" OLED and a 2x2 grid of print-in-place buttons for 6x6 micro switches. | **Board cages**: push-in cages for an ESP32-S3, a buck converter and a relay board, plus standoffs. |
+
+The settings for each example are in [`images/render-examples.sh`](images/render-examples.sh), which also regenerates the pictures.
+
 ## Quick start
 
 1. Install [OpenSCAD](https://openscad.org/) (2021.01 or newer).
