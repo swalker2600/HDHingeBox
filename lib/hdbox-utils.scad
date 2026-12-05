@@ -93,7 +93,7 @@ module roundedCube(size,radius=1,center=true) {
 module chamfer(r,c) {
 	if(r > 0 && c > 0)
 		translate([0,0,-c])
-			rotate_extrude()
+			rotate_extrude(angle=360)
 				translate([r-c,0,0])
 					difference() {
 						square(c+0.1);
