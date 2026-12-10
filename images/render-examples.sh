@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the example pictures used in README.md.
-# Each example overrides settings in HDHingeBox.scad with -D.
+# Each example starts from examples/default.scad and overrides settings with -D.
 # Needs OpenSCAD 2025 or newer (for --backend=manifold). On a machine
 # without a display, run it under xvfb-run.
 #
@@ -8,7 +8,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")"
-SCAD=../HDHingeBox.scad
+SCAD=../examples/default.scad
 SIZE=1200,900
 SCHEME="Tomorrow"
 
@@ -32,12 +32,13 @@ render default
 # 2. the same box, closed (inplace = true)
 render default-closed -D 'inplace=true' $FRONT
 
-# 3. sloped lid with display + encoder, USB-C and vents
+# 3. sloped lid with display + encoder, USB-C and vents.
+#    The lid takes the whole slope, so it is the taller half.
 render sloped-controller -D 'inplace=true' $FRONT \
-	-D 'angle=15' -D 'rims=false' -D 'width=100' -D 'depth=70' -D 'topHeight=20' -D 'baseHeight=30' \
+	-D 'angle=15' -D 'rims=false' -D 'width=100' -D 'depth=70' -D 'topHeight=30' -D 'baseHeight=20' \
 	-D 'topThickness=5.2' \
 	-D 'cutouts=[
-		[enable,"top", sTop,0,0,0,"display-encoder"],
+		[enable,"top", sTop,0,0,0,"display-oled128x64-1.3in-encoder"],
 		[enable,"base",sBack,0,-5,0,"usbc",[true]],
 		[enable,"base",sBack,30,2,90,"powerbutton"],
 		for(x=[-width/2+15:10:width/2-15]) [enable,"base",sFront,x,-6,90,"usbc"]
@@ -61,7 +62,7 @@ render power-distribution -D 'inplace=true' $FRONT \
 render button-panel -D 'inplace=true' $FRONT \
 	-D 'width=110' -D 'depth=60' -D 'topHeight=15' -D 'baseHeight=25' -D 'topThickness=5' \
 	-D 'cutouts=[
-		[enable,"top",sTop,-22,0,0,"display242"],
+		[enable,"top",sTop,-22,0,0,"display-oled128x64-2.42in"],
 		[enable,"top",sTop,32,0,0,"button",[2,2,1,1,4]],
 		[enable,"base",sBack,0,0,0,"usbc"]
 	]' \

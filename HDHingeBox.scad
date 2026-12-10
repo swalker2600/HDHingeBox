@@ -8,7 +8,29 @@
 	system for adding cutouts (connectors, displays, buttons, vents)
 	and addons (standoffs, board cages, rims).
 
-	See README.md for a full description.
+	This file is a library: it draws nothing by itself.  In your
+	project's own .scad file:
+
+		include <HDHingeBox/HDHingeBox.scad>
+
+		width   = 120;          // override any setting below
+		cutouts = [ ... ];
+		addons  = [ ... ];
+
+		hdbox();
+
+	The include must come first.  OpenSCAD keeps the last value given
+	to a variable, so your settings replace the defaults here, and the
+	derived values (radius, slope, ...) are worked out from yours.  Only
+	set the options, not the derived values or constants.
+
+	One catch: a setting that replaces a default here is worked out
+	where the default is, so it can't use a new variable of your own
+	defined after the include.  Put such helper variables before the
+	include.  cutouts, addons and userParts have no default, so they
+	can use anything.
+
+	See README.md for a full description and examples/ for sample boxes.
 */
 
 include <lib/hdbox-utils.scad>
@@ -57,12 +79,12 @@ basePlate       = false;  // put all base/bottom addons onto a 1mm drop-in plate
 // box dimensions (inside, mm)
 // ===============================================================
 
-angle      = 0;    // lid slope in degrees
+angle      = 0;    // lid slope in degrees (the lid takes all of it, the base stays flat)
 width      = 90;
 depth      = 45;
 topHeight  = 15;
 baseHeight = 27;
-height     = topHeight + baseHeight;
+height     = topHeight + baseHeight;   // derived, don't set
 
 iradius  = 4.2;    // inside corner radius (>= supportRadius, 4.2 for 6mm magnets)
 chamfer  = 0.5;    // outside edge chamfer
@@ -92,7 +114,24 @@ radius     = iradius + ichamfer + ws;
 ir         = radius - ws - ichamfer;
 or         = ir + ws;
 totalDepth = depth + (radius-iradius)*2 + hingeDia/2;
-slope      = tan(angle/2) * totalDepth;
+hingeY     = depth/2 + ws + hingeDia/2;   // y of the hinge axis
+slope      = tan(angle) * totalDepth;     // how far the lid's open edge drops from hinge to front
+
+// how far below topHeight the lid's open edge is at y (0 at the hinge)
+function lidDrop(y) = tan(angle) * (hingeY - y);
+
+/*
+	The base has a flat top, so a point at y on the base's rim meets the
+	lid at a distance (hingeY-y)/cos(angle) along the lid's sloped edge.
+	lidY() is that point in the lid, used to line up the magnets, and
+	lidShrink is how far the lid's front wall moves in so the lid's edge
+	ends where the base's does.
+*/
+function lidY(y) = hingeY - (hingeY - y) * cos(angle);
+lidShrink  = (hingeY + depth/2 + ws) * (1 - cos(angle));
+
+// y of a front/back magnet in the base (yside = -1 front, 1 back)
+function supportY(yside,shift=0) = yside * (depth/2 + ws - or - shift + ir - supportRadius);
 
 /*
 	Test part: intersect the box with a width x depth x height block
@@ -117,9 +156,9 @@ buttonEFoot       = 0.2;  // enlarge frame hole for elephant foot
 // ===============================================================
 
 assert(!hinges || lipHeight == 0, "hinges and lips are not compatible");
-assert(baseHeight-slope > bottomThickness, "angle too sharp for baseHeight");
+assert(baseHeight > bottomThickness, "baseHeight must be > bottomThickness");
 assert(topHeight >= topThickness, "topHeight must be >= topThickness");
-assert(topHeight-slope > topThickness, "angle too sharp for topHeight");
+assert(topHeight-slope > topThickness, str("angle too sharp for topHeight: the lid drops ",slope,"mm, so topHeight must be > ",slope+topThickness));
 assert(!showBasePlate || basePlate, "can not show basePlate if basePlate is false");
 
 if(supportRadius > ir)
@@ -189,9 +228,8 @@ indexArgs   = 7;
 
 testAllSides = disable;
 
-span = 70;   // layout helper used to keep entries in sync
-
-cutouts = [
+// put every cutout on every side (set testAllSides = enable)
+testCutouts = [
 	[testAllSides,"top", sTop,  0,  0,0,"testModule"],
 	[testAllSides,"top", sFront,0,-10,0,"testModule"],
 	[testAllSides,"top", sBack, 0,-10,0,"testModule"],
@@ -202,66 +240,14 @@ cutouts = [
 	[testAllSides,"base",sBack, 0, -5,0,"testModule"],
 	[testAllSides,"base",sLeft, 0, -5,0,"testModule"],
 	[testAllSides,"base",sRight,0, -5,0,"testModule"],
-
-	/* more examples:
-	[enable,"top", sTop, -width/2+20,0,0,"display-encoder"],
-	[enable,"base",sBack,0,-baseHeight/2+bottomThickness+2+5.3,0,"usbc",[true]],
-	[enable,"base",sBack,0,2,90,"powerbutton"],
-	[enable,"base",sFront,10,-5,0,"usbc"],
-	[enable,"top", sTop,0,-20,0,"cylinder",[40,4]],
-	[enable,"top", sTop,0,30,0,"display242"],
-	[enable,"top", sTop,span/2,-15,0,"button",[2,2,1,1,6]],
-	[enable,"top", sTop,span/2-24,-8,0,"write",["3.3V",5,true]],
-	*/
-
-	// 1.3" oled
-	[enable, "top",sTop,-width/2+26,0,0,"display13"],
-
-	// 128x32 display
-	[disable,"top",sTop,-20,9,0,"cube",[32,12,99]],
-
-	// buttons / encoder
-	[disable,"top",sTop,-20,-depth/2+12,0,"holes",[12,18]],
-	[disable,"top",sTop,0,0,0,"display-encoder"],
-	[disable,"top",sTop,0,-10,0,"cylinder",[7,99]],
-	[disable,"top",sTop,0,-10,0,"holes",[7,45]],
-
-	// power
-	[disable,"base",sBack, -30,0,0,"xt60-female"],
-	[enable, "base",sLeft,   0,0,0,"xt60-male"],
-	[enable, "base",sRight,  0,0,0,"xt60-male"],
-	[disable,"base",sLeft,  0,ws,0,"cube",[2,baseHeight,10]],
-
-	// usb to mcu
-	[enable,"top",sRight,0,-1,0,"cube",[12,7,21]],
-
-	// 80mm fan hole + mounts
-	[disable,"top",sTop,0,0,0,"holes",[4.5,fanHoleSpacing(80),fanHoleSpacing(80)]],
-	[disable,"top",sTop,0,0,0,"cylinder",[75,4]],
-
-	// row of xt60 ports on the back
-	for(x=[0])
-		[disable,"base",sBack,x,0,0,"xt60-male"],
-
-	// labels for xt60 ports
-	for(x=[-2:2])
-		[disable,"base",sBack,width/5*x,-11,0,"write",[
-			(x == 0) ? "PWR" : (x < 0) ? str(x+3) : str(x+2), 5, true]],
-
-	// back wire slots
-	for(x=[1,2])
-		[disable,"base",sBack,width/6*x,-4,90,"usbc"],
-
-	// front vents
-	for(x=[-width/2+10:10:width/2-10])
-		[disable,"base",sFront,x,-8,90,"usbc"],
-
-	// side vents
-	for(x=[-depth/2+10:10:depth/2-10])
-		[disable,"base",sLeft,-x,-8,90,"usbc"],
-	for(x=[-depth/2+10:10:depth/2-10])
-		[disable,"base",sRight,-x,-8,90,"usbc"],
 ];
+
+/*
+	Your box's cutouts: set cutouts = [ ... ]; in your own file.  It is
+	deliberately not given a default here, so it can use helper
+	variables you define in your file (see the note at the top).
+*/
+function boxCutouts() = is_undef(cutouts) ? [] : cutouts;
 
 // ===============================================================
 // addons
@@ -269,7 +255,8 @@ cutouts = [
 
 testAllSidesAO = disable;
 
-addons = [
+// put every addon on every side (set testAllSidesAO = enable)
+testAddons = [
 	[testAllSidesAO,"top", sTop,  0,0,0,"testModule"],
 	[testAllSidesAO,"top", sFront,0,0,0,"testModule"],
 	[testAllSidesAO,"top", sBack, 0,0,0,"testModule"],
@@ -280,26 +267,10 @@ addons = [
 	[testAllSidesAO,"base",sBack, 0,0,0,"testModule"],
 	[testAllSidesAO,"base",sLeft, 0,0,0,"testModule"],
 	[testAllSidesAO,"base",sRight,0,0,0,"testModule"],
-
-	[disable,"base",sBottom,0,depth/2-1,0,"standoffs",[4,2.8,15.8]],   // usb-c female red board
-	[disable,"base",sBottom,-width/2+32,-depth/2+20,0,"pushcage",["relay-h/low"]],
-	[disable,"base",sBottom, width/2-32,-depth/2+20,0,"pushcage",["relay-h/low"]],
-
-	// extra stiffening rims can go anywhere
-	[disable,"base",sBottom,0,0,0,"rim",[2,baseHeight]],
-	[disable,"top", sBottom,0,0,0,"rim",[2,topHeight]],
-
-	// button pref-board standoffs
-	[disable,"top",sTop,-span/2,-15,0,"standoffs",[2,2.8,44.5,32]],
-	[disable,"top",sTop, span/2,-15,0,"standoffs",[2,2.8,44.5,32]],
-
-	[disable,"base",sBottom,0,-20,90,"pushcage",["esp32-s3"]],
-	[disable,"base",sBottom,0,depth/2-30,0,"pushcage",["mini560-3.3"]],
-
-	// cages for switch modules
-	for(x=[-1.5:1.5])
-		[disable,"base",sBottom,x*35,-20,90,"pushcage",["greenswitch"]],
 ];
+
+// your box's addons: set addons = [ ... ]; in your own file (no default, like cutouts)
+function boxAddons() = is_undef(addons) ? [] : addons;
 
 // ===============================================================
 // board presets for the pushcage / twistcage addons
@@ -309,6 +280,8 @@ addons = [
 
 	Use them by name or index, e.g.
 	[enable,"base",sBottom,0,depth/2-40,0,"pushcage",["esp32-s3"]],
+
+	Add your own boards in your file with userParts = [ ... ]; (same layout).
 */
 
 parts = [
@@ -340,18 +313,21 @@ trtopPrint    = [
 	0
 ];
 
-if(showtop)
-	rotate((inplace) ? rottopInplace : rottopPrint)
-		translate((inplace) ? trtopInplace : trtopPrint)
-			process(top=pTop);
+// builds the box from the settings above (and your overrides)
+module hdbox() {
+	if(showtop)
+		rotate((inplace) ? rottopInplace : rottopPrint)
+			translate((inplace) ? trtopInplace : trtopPrint)
+				process(top=pTop);
 
-if(showBase)
-	translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight : 0])
-		process(top=pBase);
+	if(showBase)
+		translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight : 0])
+			process(top=pBase);
 
-if(showBasePlate)
-	translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight+0.001 : bottomThickness+1])
-		process(top=pPlate);
+	if(showBasePlate)
+		translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight+0.001 : bottomThickness+1])
+			process(top=pPlate);
+}
 
 module process(top) {
 	height = (top) ? topHeight : baseHeight;
@@ -379,7 +355,8 @@ module process(top) {
 					if(supports)
 						supports(top=top);
 
-					if(rims)
+					// the lid's open edge is sloped, so only the base gets a rim
+					if(rims && (angle == 0 || top == pBase))
 						aoRim(thickness=ws,top=top,height=height-((top) ? 0 : lipHeight));
 				}
 			}
@@ -431,7 +408,7 @@ module locate(entry,top=0) {
 	s = entry[indexSide];
 
 	pos = [ [0,0,0],
-	        [0,-depth/2-ws,height/2],
+	        [0,-depth/2-ws+((top == pTop) ? lidShrink : 0),height/2],
 	        [0, depth/2+ws,height/2],
 	        [-width/2-ws,0,height/2],
 	        [ width/2+ws,0,height/2] ];
@@ -452,24 +429,48 @@ module locate(entry,top=0) {
 						children();
 }
 
+/*
+	Old cutout names, kept so existing box files still work.  Each one
+	is mapped to its new name (and a NOTE is echoed).  Delete this list
+	once every project uses the new names.
+*/
+legacyCutoutNames = [
+	["display13",       "display-oled128x64-1.3in"],
+	["display-encoder", "display-oled128x64-1.3in-encoder"],
+	["display242",      "display-oled128x64-2.42in"],
+	["display240",      "display-tft240x240round"],
+	["display1602",     "display-lcd16x2"],
+];
+
+function newCutoutName(name) =
+	let(i = search([name],legacyCutoutNames)[0])
+	(is_num(i)) ? legacyCutoutNames[i][1] : name;
+
 module customCutouts(top=0) {
 	// wall thickness for each side
 	thickness = [ (top) ? topThickness : bottomThickness, ws,ws,ws,ws ];
 
-	for(entry = cutouts)
+	for(entry = concat(testCutouts,boxCutouts()))
 		if(entry[indexEnable] && forPart(entry,top)) {
 			t    = thickness[entry[indexSide]];
-			name = entry[indexModule];
+			name = newCutoutName(entry[indexModule]);
 			a    = entry[indexArgs];
+
+			if(name != entry[indexModule])
+				echo(str("NOTE: cutout name \"",entry[indexModule],"\" is deprecated, use \"",name,"\""));
 
 			locate(entry,top)
 				showAs(entry[indexEnable]) {
 					if(name == "testModule")       coTestModule(ws=t);
-					else if(name == "display-encoder") coDisplayEncoder(ws=t);
-					else if(name == "display13")   coDisplay_128x64(ws=t);
-					else if(name == "display242")  coDisplay_242(ws=t);
-					else if(name == "display240")  coDisplay_240x240(ws=t);
-					else if(name == "display1602") coDisplay_1602(ws=t);
+
+					// displays: display-TYPE WIDTHxHEIGHT OPTION
+					else if(name == "display-oled128x64-1.3in")         coDisplay_oled128x64_1_3in(ws=t);
+					else if(name == "display-oled128x64-1.3in-encoder") coDisplay_oled128x64_1_3inEncoder(ws=t);
+					else if(name == "display-oled128x64-2.42in")        coDisplay_oled128x64_2_42in(ws=t);
+					else if(name == "display-tft240x240round")          coDisplay_tft240x240round(ws=t);
+					else if(name == "display-tft240x240rect")           coDisplay_tft240x240rect(ws=t);
+					else if(name == "display-lcd16x2")                  coDisplay_lcd16x2(ws=t);
+
 					else if(name == "halo")        halo(ws=t,w=a[0],d=a[1]);
 					else if(name == "knockout")    knockout(ws=t,rect=[a[0],a[1]],halo=a[2],spin=a[3],holes=a[4],hsize=a[5]);
 					else if(name == "slots")       coSlots(ws=t,dia=a[0],length=a[1],count=a[2],vertical=a[3]);
@@ -486,7 +487,7 @@ module customCutouts(top=0) {
 					else if(name == "button")      coButtons(ws=t,rows=a[0],cols=a[1],bSpan=a[2],bScale=a[3],bSides=a[4]);
 					else if(name == "holes")       coHoles(ws=t,size=a[0],width=a[1],depth=a[2],shift=a[3]);
 					else if(name == "write")       coWrite(ws=t,t=a[0],size=a[1],flip=a[2]);
-					else echo(str("WARNING: unknown cutout module \"",name,"\""));
+					else userCutout(name=name,ws=t,args=a,top=top);
 				}
 		}
 }
@@ -494,12 +495,24 @@ module customCutouts(top=0) {
 module customAddons(top=0,bottomOnly=false) {
 	thickness = [ (top == pTop) ? topThickness : bottomThickness, ws,ws,ws,ws ];
 
-	for(entry = addons)
+	for(entry = concat(testAddons,boxAddons()))
 		if(entry[indexEnable] && forPart(entry,top)
 		   && (!bottomOnly || entry[indexSide] == sBottom)) {
 			t    = thickness[entry[indexSide]];
 			name = entry[indexModule];
 			a    = entry[indexArgs];
+
+			// an angled lid gets shallower toward the front, warn if an addon
+			// on the lid's floor would stick out past its open edge
+			if(top == pTop && angle && entry[indexSide] == sBottom
+			   && (name == "standoffs" || name == "cube")) {
+				ah     = (name == "standoffs") ? ((a[0]) ? a[0] : 5) : a[2];
+				reach  = max([for(v = (name == "standoffs") ? [a[2],a[3]] : [a[0],a[1]]) is_num(v) ? v : 0]) / 2;
+				room   = topHeight - topThickness - lidDrop(entry[indexDepth] - reach);
+				if(ah > room)
+					echo(str("WARNING: lid ",name," at y=",entry[indexDepth]," is ",ah,
+					         "mm tall but the angled lid is only ",room,"mm deep there"));
+			}
 
 			locate(entry,top)
 				showAs(entry[indexEnable]) {
@@ -510,7 +523,7 @@ module customAddons(top=0,bottomOnly=false) {
 					else if(name == "pushcage")   aoPushCage(ws=t,s=a[0]);
 					else if(name == "cube")       aoCube(ws=t,w=a[0],d=a[1],h=a[2]);
 					else if(name == "rim")        aoRim(thickness=t,top=top,size=a[0],height=a[1]);
-					else echo(str("WARNING: unknown addon module \"",name,"\""));
+					else userAddon(name=name,ws=t,args=a,top=top);
 				}
 		}
 }
@@ -520,6 +533,25 @@ module customAddons(top=0,bottomOnly=false) {
 	default so it can't be forgotten.  customCutouts/customAddons pass
 	the correct thickness for the side being used.
 */
+
+/*
+	Your own cutout/addon modules
+
+	Any module name the library doesn't know is passed to userCutout() or
+	userAddon().  Define either one in your own file (after the include)
+	to add project specific modules without editing the library:
+
+	module userCutout(name,ws,args,top) {
+		if(name == "myDisplay") myDisplay(ws=ws);
+		else unknownModule(name);
+	}
+*/
+module userCutout(name,ws,args,top) { unknownModule(name); }
+module userAddon(name,ws,args,top)  { unknownModule(name); }
+
+module unknownModule(name) {
+	echo(str("WARNING: unknown cutout/addon module \"",name,"\""));
+}
 
 module coTestModule(ws) {
 	coIec(ws=ws);
@@ -543,27 +575,29 @@ module aoTestModule(ws) {
 	            boards only, but can be printed on side walls.
 */
 
+function allParts() = concat(parts, is_undef(userParts) ? [] : userParts);
+
 function partIndex(s) =
-	is_string(s) ? search([s],parts)[0] : s;
+	is_string(s) ? search([s],allParts())[0] : s;
 
 module aoTwistCage(ws,s) {
 	i = partIndex(s);
-	assert(is_num(i) && i >= 0 && i < len(parts),str("unknown part: ",s));
+	assert(is_num(i) && i >= 0 && i < len(allParts()),str("unknown part: ",s));
 
-	twistCage(ws=ws,width=parts[i][1],depth=parts[i][2],boardThickness=parts[i][3]);
+	twistCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3]);
 
 	translate([0,0,ws])
-		%text(parts[i][0],size=3,halign="center",valign="center");
+		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
 module aoPushCage(ws,s) {
 	i = partIndex(s);
-	assert(is_num(i) && i >= 0 && i < len(parts),str("unknown part: ",s));
+	assert(is_num(i) && i >= 0 && i < len(allParts()),str("unknown part: ",s));
 
-	pushCage(ws=ws,width=parts[i][1],depth=parts[i][2],boardThickness=parts[i][3]);
+	pushCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3]);
 
 	translate([0,0,ws])
-		%text(parts[i][0],size=3,halign="center",valign="center");
+		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
 module pushCage(ws,width,depth,boardThickness) {
@@ -667,7 +701,7 @@ module aoCube(ws,w,d,h) {
 
 // stiffening rim around the outside of a box half
 module aoRim(thickness,top,size,height) {
-	assert(angle == 0,"can not use rims with angled tops");
+	assert(angle == 0 || top == pBase,"can not use rims on an angled lid");
 
 	s = (size) ? size : ws*3;
 	h = (height) ? height : (top == pTop) ? topHeight : baseHeight;
@@ -872,14 +906,14 @@ module coIec(ws) {
 }
 
 // 1.3" 128x64 oled
-module coDisplay_128x64(ws) {
+module coDisplay_oled128x64_1_3in(ws) {
 	knockout(ws=ws,rect=[35,25],r=2,halo=12);
 	knockout(ws=ws,rect=[13,30],r=2,halo=12);
 	holes(width=30.5,depth=28.5,size=3.2,height=ws+10);
 }
 
-// 2.42" oled
-module coDisplay_242(ws) {
+// 2.42" 128x64 oled
+module coDisplay_oled128x64_2_42in(ws) {
 	knockout(ws=ws,rect=[63,40.3],r=2,halo=0);
 	translate([0,9,ws/2])
 		knockout(ws=ws,rect=[25,40],r=2,halo=0);
@@ -888,7 +922,7 @@ module coDisplay_242(ws) {
 }
 
 // 1.54" 240x240 round-ish tft
-module coDisplay_240x240(ws,halo=8) {
+module coDisplay_tft240x240round(ws,halo=8) {
 	hull() {
 		cylinder(h=ws*2,d=37,center=true);
 		translate([0,-36/2+1,0])
@@ -906,8 +940,16 @@ module coDisplay_240x240(ws,halo=8) {
 		holes(width=19,size=3.2,height=ws+0.1);
 }
 
+// rectangular 240x240 tft (measurements not test printed yet)
+module coDisplay_tft240x240rect(ws,halo=8) {
+	knockout(ws=ws,rect=[31,27],r=2,halo=halo);
+
+	translate([0,1,ws/2+0.6])
+		holes(width=34,depth=23,size=2.3,height=ws);
+}
+
 // 16x2 character lcd
-module coDisplay_1602(ws) {
+module coDisplay_lcd16x2(ws) {
 	knockout(ws=ws,rect=[72.5,25.5],r=3,halo=10);
 	holes(width=75,depth=31,size=3.5,height=ws+10);
 }
@@ -934,12 +976,12 @@ module coSlots(ws,dia,length,count,vertical=true) {
 	1.3" oled + encoder board
 	Print-in-place buttons only work when this is on the top/bottom.
 */
-module coDisplayEncoder(ws,throughHole=false,withButtons=true) {
+module coDisplay_oled128x64_1_3inEncoder(ws,throughHole=false,withButtons=true) {
 	w = 65;
 	d = 35.59;
 	encoderBaseHeight = 4.59;
 
-	assert(ws >= 5.2,"ws must be >= 5.2 for the display-encoder cutout");
+	assert(ws >= 5.2,"ws must be >= 5.2 for the display-oled128x64-1.3in-encoder cutout");
 
 	translate([0,0,ws/2]) {
 		// countersink the entire board
@@ -1034,9 +1076,11 @@ module roundHalo(ws,d) {
 
 module boxHalf(top=0) {
 	height = (top) ? topHeight : baseHeight;
+	shrink = (top == pTop) ? lidShrink : 0;   // angled lid: front wall moves in
 
 	difference() {
-		roundedBox([width,depth,height],center=false,radius=ws+ichamfer+iradius,ws=ws,outside=false,
+		translate([0,shrink/2,0])
+		roundedBox([width,depth-shrink,height],center=false,radius=ws+ichamfer+iradius,ws=ws,outside=false,
 		           bottom=(top) ? topThickness : bottomThickness,chamfer=chamfer,ichamfer=ichamfer,chamfertop=false);
 
 		if(angle)
@@ -1044,10 +1088,12 @@ module boxHalf(top=0) {
 	}
 }
 
+// the slope is cut from the lid only; the base keeps a flat top
 module angleWedge(top=0) {
-	height = (top) ? topHeight : baseHeight;
+	height = topHeight;
 
-	translate([0,depth/2+hingeDia/2+ws,height+0.01])
+	if(top == pTop)
+	translate([0,hingeY,height+0.01])
 		rotate([90,0,-90])
 			linear_extrude(width*2,center=true)
 				polygon([ [0,0], [totalDepth,0], [totalDepth,-slope] ]);
@@ -1098,7 +1144,7 @@ module screwHoles(top) {
 
 	assert(ir+ws >= 3.2/2,"screwHoles need inside radius + ws >= 1.6");
 
-	corners(shift=supportShift)
+	corners(shift=supportShift,top=top)
 		translate([$x*shift, $y*shift, h-supportHeight])
 			cylinder(h=(taperedSupports) ? supportHeight+0.001 : maxSupportHeight,
 			         d=(top) ? 3.2 : 2.8, center=false);
@@ -1109,9 +1155,20 @@ module magHoles(top) {
 	h = (top) ? topHeight : baseHeight;
 	shift = ir - supportRadius;
 
-	corners(shift=supportShift)
-		translate([$x*shift, $y*shift, h-(3.2 + ((top) ? lipHeight : 0) + slope)])
-			rotate([angle/2,0,0])
+	dd = 3.2 + ((top) ? lipHeight : 0);   // pocket depth
+
+	corners(shift=supportShift,top=top)
+		if(top == pTop)
+			// lid: square to the sloped edge, placed to meet the base magnet
+			let(drop = lidDrop(magnetY(top)))
+				assert(h - drop - dd > topThickness,
+				       "lid too shallow at the front for the magnets, increase topHeight")
+				translate([$x*shift, magnetDY(top), h-drop])
+					rotate([angle,0,0])
+						translate([0,0,-dd])
+							cylinder(h=h,d=magDia);
+		else
+			translate([$x*shift, $y*shift, h-dd])
 				cylinder(h=h,d=magDia);
 }
 
@@ -1123,8 +1180,8 @@ module supports(top) {
 	dia = supportDia;
 
 	difference() {
-		corners() {
-			translate([$x*shift, $y*shift, 0])
+		corners(top=top) {
+			translate([$x*shift, magnetDY(top), 0])
 				cylinder(h=h,d=dia,center=false);
 
 			intersection() {
@@ -1140,17 +1197,31 @@ module supports(top) {
 	}
 }
 
+// an angled lid's front corners follow its front wall in
+function cornerDY(yside,top) = (top == pTop && yside < 0) ? lidShrink : 0;
+
+/*
+	y of a magnet/support center from its corner (call inside corners()).
+	In an angled lid it is moved so it meets the magnet in the base.
+*/
+function magnetDY(top) = $y*(ir - supportRadius) +
+	((top == pTop) ? lidY(supportY($y,supportShift)) - supportY($y,supportShift) - cornerDY($y,top) : 0);
+
+// y of a magnet center in the half's own coordinates
+function magnetY(top) =
+	(top == pTop) ? lidY(supportY($y,supportShift)) : supportY($y,supportShift);
+
 /*
 	place children at each corner that gets a support.
 	With hinges only the front two corners are used.
 	Sets $x, $y (-1 or 1) for the corner.
 */
-module corners(shift=0,outside=false) {
+module corners(shift=0,outside=false,top=pBase) {
 	w = (outside) ? width : width + ws*2;
 	d = (outside) ? depth : depth + ws*2;
 
 	for(x=[-1,1], y=(hinges) ? [-1] : [-1,1])
-		translate([x*(w/2-or-shift), y*(d/2-or-shift), 0]) {
+		translate([x*(w/2-or-shift), y*(d/2-or-shift) + cornerDY(y,top), 0]) {
 			$x = x;
 			$y = y;
 			$shift = shift;
@@ -1159,31 +1230,33 @@ module corners(shift=0,outside=false) {
 }
 
 // one tapered corner support
-module tCorner(h) {
+//   cy     - y of the collar center from the corner (default $y*shift)
+//   collar - collar height
+module tCorner(h,cy,collar=supportCollar) {
 	dia = supportDia;
 	shift = ir - supportRadius;
 
 	hull() {
-		translate([0,0,-supportCollar])
+		translate([0,0,-collar])
 			hull() {
-				translate([$x*shift, $y*shift, 0])
-					cylinder(h=supportCollar,d=dia);
+				translate([$x*shift, is_undef(cy) ? $y*shift : cy, 0])
+					cylinder(h=collar,d=dia);
 
 				// fill the small gap left by the radius difference
 				intersection() {
-					translate([$x*dia/2, $y*dia/2, supportCollar/2])
-						cube([dia,dia,supportCollar],center=true);
+					translate([$x*dia/2, $y*dia/2, collar/2])
+						cube([dia,dia,collar],center=true);
 
-					cylinder(h=supportCollar,r=or);
+					cylinder(h=collar,r=or);
 				}
 			}
 
-		if((h-supportCollar) >= dia)
+		if((h-collar) >= dia)
 			translate([cos(45)*ir*$x, sin(45)*ir*$y, -h])
 				cylinder(h=0.001,r=0.001);
 		else
 			translate([0,0,-h])
-				cylinder(h=0.001,d=dia-(h-supportCollar));
+				cylinder(h=0.001,d=dia-(h-collar));
 	}
 }
 
@@ -1191,12 +1264,15 @@ module taperedSupports(top) {
 	h = (top) ? topHeight : baseHeight;
 	thickness = (top) ? topThickness : bottomThickness;
 	dia = supportBore + supportWS;
-	supportHeight = min(tan(60)*(dia+supportCollar), h-thickness);
 
 	translate([0,0,h])
 		difference() {
-			corners()
-				tCorner(h=supportHeight);
+			corners(top=top)
+				// on an angled lid the support starts at the sloped edge, not at h
+				let(drop = (top == pTop) ? lidDrop(magnetY(top)) : 0,
+				    supportHeight = min(tan(60)*(dia+supportCollar), h-thickness-drop))
+					translate([0,0,-drop])
+						tCorner(h=supportHeight,cy=magnetDY(top),collar=min(supportCollar,supportHeight));
 
 			if(angle)
 				translate([0,0,-h])

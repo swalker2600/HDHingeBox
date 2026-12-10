@@ -17,17 +17,54 @@ Set the inside width, depth and height, the corner radius and chamfers, and you 
 | ![Button panel box](images/button-panel.png) | ![Board cages inside the base](images/board-cages.png) |
 | **Button panel**: 2.42" OLED and a 2x2 grid of print-in-place buttons for 6x6 micro switches. | **Board cages**: push-in cages for an ESP32-S3, a buck converter and a relay board, plus standoffs. |
 
-The settings for each example are in [`images/render-examples.sh`](images/render-examples.sh), which also regenerates the pictures.
+The default box is [`examples/default.scad`](examples/default.scad). The settings for the other examples are in [`images/render-examples.sh`](images/render-examples.sh), which also regenerates the pictures.
 
 ## Quick start
 
+`HDHingeBox.scad` is a library: it holds the defaults and the modules, and draws nothing by itself. Each box lives in its own small file that includes the library and sets only what is different.
+
 1. Install [OpenSCAD](https://openscad.org/) (2021.01 or newer).
-2. Clone this repo and open `HDHingeBox.scad`.
-3. Edit the **box dimensions** and **major options** near the top.
-4. Edit the `cutouts` and `addons` tables.
+2. Clone this repo into your OpenSCAD library folder, or link it there, so it is found as `HDHingeBox`:
+   ```
+   # Linux (macOS: ~/Documents/OpenSCAD/libraries, Windows: Documents\OpenSCAD\libraries)
+   git clone https://github.com/swalker2600/HDHingeBox ~/github/HDHingeBox
+   ln -s ~/github/HDHingeBox ~/.local/share/OpenSCAD/libraries/HDHingeBox
+   ```
+3. Copy [`examples/default.scad`](examples/default.scad) into your project and change its include to `include <HDHingeBox/HDHingeBox.scad>`.
+4. Set the options you need, then the `cutouts` and `addons` tables, then call `hdbox();`.
 5. Preview (F5), render (F6), and export STL.
 
-`lib/hdbox-utils.scad` holds the shared helper modules and is included automatically.
+A box file looks like this:
+
+```
+include <HDHingeBox/HDHingeBox.scad>   // must come first
+
+width      = 120;
+depth      = 90;
+topHeight  = 30;
+baseHeight = 27;
+ws         = 4.8;
+
+cutouts = [
+    [enable,"top", sTop, 0,0,0,"display-oled128x64-1.3in-encoder"],
+    [enable,"base",sBack,0,0,0,"xt60-male"],
+];
+
+addons = [
+    [enable,"base",sBottom,0,-20,90,"pushcage",["esp32-s3"]],
+];
+
+hdbox();
+```
+
+How the settings work:
+
+- OpenSCAD keeps the last value given to a variable, so anything you set after the include replaces the library's default, and the derived values (corner radius, slope and so on) are worked out from your values.
+- Set only options. Don't copy the library's derived values, constants or sanity checks into your file.
+- A setting that replaces a library default is worked out where the default is. So it can't use a new variable of your own defined after the include. Put helper variables like that before the include.
+- `cutouts`, `addons` and `userParts` have no default in the library, so they can use any of your variables.
+
+`lib/hdbox-utils.scad` holds the shared helper modules and is included by the library.
 
 ## Options
 
@@ -41,7 +78,7 @@ The settings for each example are in [`images/render-examples.sh`](images/render
 | `rims` | stiffening rim around the open end of each half |
 | `lipHeight` | rain-tight lip (not compatible with hinges) |
 | `basePlate` | put all floor addons on a separate drop-in plate |
-| `angle` | slope of the lid in degrees |
+| `angle` | slope of the lid in degrees. The lid takes the whole slope and the base keeps a flat top, so make `topHeight` tall enough for it |
 | `width`, `depth`, `topHeight`, `baseHeight` | inside dimensions (mm) |
 | `ws`, `topThickness`, `bottomThickness` | wall, lid and floor thickness |
 | `numHinges`, `hingeWidth`, `hingeBore` | hinge layout (`hingeWidth = screwLength/3`) |
@@ -78,11 +115,12 @@ for(x=[-width/2+10:10:width/2-10])
 | `iec` | none (IEC power inlet) |
 | `powerbutton` | none |
 | `zipcord`, `pot` | none |
-| `display13` | none (1.3" 128x64 OLED) |
-| `display242` | none (2.42" OLED) |
-| `display240` | none (240x240 TFT) |
-| `display1602` | none (16x2 LCD) |
-| `display-encoder` | none (OLED + encoder board, needs a wall of 5.2 mm or more) |
+| `display-oled128x64-1.3in` | none (1.3" 128x64 OLED) |
+| `display-oled128x64-1.3in-encoder` | none (1.3" OLED + encoder board, needs a wall of 5.2 mm or more) |
+| `display-oled128x64-2.42in` | none (2.42" 128x64 OLED) |
+| `display-tft240x240round` | none (1.54" round 240x240 TFT) |
+| `display-tft240x240rect` | none (rectangular 240x240 TFT) |
+| `display-lcd16x2` | none (16x2 character LCD) |
 | `button` | `[rows, cols, span, scale, sides]`: print-in-place buttons for 6x6 micro switches |
 | `holes` | `[size, width, depth, shift]`: 1 hole (no width/depth), 2 holes (width or depth), or 4 holes (both) |
 | `cylinder` | `[diameter, halo]` |
@@ -92,6 +130,8 @@ for(x=[-width/2+10:10:width/2-10])
 | `knockout` | `[w, d, halo, spin, holes, hsize]` |
 | `halo` | `[w, d]`: thin the wall (e.g. so a toggle switch can click in) |
 | `write` | `[text, size, flip]` |
+
+Display names follow `display-TYPE WIDTHxHEIGHT OPTION`, e.g. `display-tft240x240rect`. The old names (`display13`, `display-encoder`, `display242`, `display240`, `display1602`) still work and print a NOTE with the new name, but will be removed later.
 
 ### Addon modules
 
@@ -104,7 +144,18 @@ for(x=[-width/2+10:10:width/2-10])
 | `cube` | `[w, d, h]` |
 | `rim` | `[size, height]` |
 
-Board sizes for the cages live in the `parts` table. Add your own as `["name", width, depth, thickness]`.
+Board sizes for the cages live in the `parts` table. Add your own in your box file as `userParts = [["name", width, depth, thickness], ...];`.
+
+### Project specific modules
+
+Any module name the library doesn't know is passed to `userCutout()` or `userAddon()`. Define either one in your box file to add your own modules without editing the library:
+
+```
+module userCutout(name, ws, args, top) {
+    if(name == "myDisplay") myDisplay(ws=ws);
+    else unknownModule(name);   // keeps the warning for typos
+}
+```
 
 ### Adding your own module
 
@@ -124,7 +175,7 @@ Board sizes for the cages live in the `parts` table. Add your own as `["name", w
 
 - You can't add things to the outside of the lid or floor, since those faces sit on the print bed. Cut mounting holes and print feet separately instead.
 - Addons are added before cutouts are cut, so a cutout can cut into an addon.
-- Rims can't be used with an angled lid.
+- With an angled lid, rims only go on the base.
 - Hinges and a lid lip can't be combined.
 
 ## License
