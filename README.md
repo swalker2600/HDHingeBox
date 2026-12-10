@@ -17,17 +17,54 @@ Set the inside width, depth and height, the corner radius and chamfers, and you 
 | ![Button panel box](images/button-panel.png) | ![Board cages inside the base](images/board-cages.png) |
 | **Button panel**: 2.42" OLED and a 2x2 grid of print-in-place buttons for 6x6 micro switches. | **Board cages**: push-in cages for an ESP32-S3, a buck converter and a relay board, plus standoffs. |
 
-The settings for each example are in [`images/render-examples.sh`](images/render-examples.sh), which also regenerates the pictures.
+The default box is [`examples/default.scad`](examples/default.scad). The settings for the other examples are in [`images/render-examples.sh`](images/render-examples.sh), which also regenerates the pictures.
 
 ## Quick start
 
+`HDHingeBox.scad` is a library: it holds the defaults and the modules, and draws nothing by itself. Each box lives in its own small file that includes the library and sets only what is different.
+
 1. Install [OpenSCAD](https://openscad.org/) (2021.01 or newer).
-2. Clone this repo and open `HDHingeBox.scad`.
-3. Edit the **box dimensions** and **major options** near the top.
-4. Edit the `cutouts` and `addons` tables.
+2. Clone this repo into your OpenSCAD library folder, or link it there, so it is found as `HDHingeBox`:
+   ```
+   # Linux (macOS: ~/Documents/OpenSCAD/libraries, Windows: Documents\OpenSCAD\libraries)
+   git clone https://github.com/swalker2600/HDHingeBox ~/github/HDHingeBox
+   ln -s ~/github/HDHingeBox ~/.local/share/OpenSCAD/libraries/HDHingeBox
+   ```
+3. Copy [`examples/default.scad`](examples/default.scad) into your project and change its include to `include <HDHingeBox/HDHingeBox.scad>`.
+4. Set the options you need, then the `cutouts` and `addons` tables, then call `hdbox();`.
 5. Preview (F5), render (F6), and export STL.
 
-`lib/hdbox-utils.scad` holds the shared helper modules and is included automatically.
+A box file looks like this:
+
+```
+include <HDHingeBox/HDHingeBox.scad>   // must come first
+
+width      = 120;
+depth      = 90;
+topHeight  = 30;
+baseHeight = 27;
+ws         = 4.8;
+
+cutouts = [
+    [enable,"top", sTop, 0,0,0,"display-encoder"],
+    [enable,"base",sBack,0,0,0,"xt60-male"],
+];
+
+addons = [
+    [enable,"base",sBottom,0,-20,90,"pushcage",["esp32-s3"]],
+];
+
+hdbox();
+```
+
+How the settings work:
+
+- OpenSCAD keeps the last value given to a variable, so anything you set after the include replaces the library's default, and the derived values (corner radius, slope and so on) are worked out from your values.
+- Set only options. Don't copy the library's derived values, constants or sanity checks into your file.
+- A setting that replaces a library default is worked out where the default is. So it can't use a new variable of your own defined after the include. Put helper variables like that before the include.
+- `cutouts`, `addons` and `userParts` have no default in the library, so they can use any of your variables.
+
+`lib/hdbox-utils.scad` holds the shared helper modules and is included by the library.
 
 ## Options
 
@@ -104,7 +141,18 @@ for(x=[-width/2+10:10:width/2-10])
 | `cube` | `[w, d, h]` |
 | `rim` | `[size, height]` |
 
-Board sizes for the cages live in the `parts` table. Add your own as `["name", width, depth, thickness]`.
+Board sizes for the cages live in the `parts` table. Add your own in your box file as `userParts = [["name", width, depth, thickness], ...];`.
+
+### Project specific modules
+
+Any module name the library doesn't know is passed to `userCutout()` or `userAddon()`. Define either one in your box file to add your own modules without editing the library:
+
+```
+module userCutout(name, ws, args, top) {
+    if(name == "myDisplay") myDisplay(ws=ws);
+    else unknownModule(name);   // keeps the warning for typos
+}
+```
 
 ### Adding your own module
 

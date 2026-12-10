@@ -8,7 +8,29 @@
 	system for adding cutouts (connectors, displays, buttons, vents)
 	and addons (standoffs, board cages, rims).
 
-	See README.md for a full description.
+	This file is a library: it draws nothing by itself.  In your
+	project's own .scad file:
+
+		include <HDHingeBox/HDHingeBox.scad>
+
+		width   = 120;          // override any setting below
+		cutouts = [ ... ];
+		addons  = [ ... ];
+
+		hdbox();
+
+	The include must come first.  OpenSCAD keeps the last value given
+	to a variable, so your settings replace the defaults here, and the
+	derived values (radius, slope, ...) are worked out from yours.  Only
+	set the options, not the derived values or constants.
+
+	One catch: a setting that replaces a default here is worked out
+	where the default is, so it can't use a new variable of your own
+	defined after the include.  Put such helper variables before the
+	include.  cutouts, addons and userParts have no default, so they
+	can use anything.
+
+	See README.md for a full description and examples/ for sample boxes.
 */
 
 include <lib/hdbox-utils.scad>
@@ -62,7 +84,7 @@ width      = 90;
 depth      = 45;
 topHeight  = 15;
 baseHeight = 27;
-height     = topHeight + baseHeight;
+height     = topHeight + baseHeight;   // derived, don't set
 
 iradius  = 4.2;    // inside corner radius (>= supportRadius, 4.2 for 6mm magnets)
 chamfer  = 0.5;    // outside edge chamfer
@@ -189,9 +211,8 @@ indexArgs   = 7;
 
 testAllSides = disable;
 
-span = 70;   // layout helper used to keep entries in sync
-
-cutouts = [
+// put every cutout on every side (set testAllSides = enable)
+testCutouts = [
 	[testAllSides,"top", sTop,  0,  0,0,"testModule"],
 	[testAllSides,"top", sFront,0,-10,0,"testModule"],
 	[testAllSides,"top", sBack, 0,-10,0,"testModule"],
@@ -202,66 +223,14 @@ cutouts = [
 	[testAllSides,"base",sBack, 0, -5,0,"testModule"],
 	[testAllSides,"base",sLeft, 0, -5,0,"testModule"],
 	[testAllSides,"base",sRight,0, -5,0,"testModule"],
-
-	/* more examples:
-	[enable,"top", sTop, -width/2+20,0,0,"display-encoder"],
-	[enable,"base",sBack,0,-baseHeight/2+bottomThickness+2+5.3,0,"usbc",[true]],
-	[enable,"base",sBack,0,2,90,"powerbutton"],
-	[enable,"base",sFront,10,-5,0,"usbc"],
-	[enable,"top", sTop,0,-20,0,"cylinder",[40,4]],
-	[enable,"top", sTop,0,30,0,"display242"],
-	[enable,"top", sTop,span/2,-15,0,"button",[2,2,1,1,6]],
-	[enable,"top", sTop,span/2-24,-8,0,"write",["3.3V",5,true]],
-	*/
-
-	// 1.3" oled
-	[enable, "top",sTop,-width/2+26,0,0,"display13"],
-
-	// 128x32 display
-	[disable,"top",sTop,-20,9,0,"cube",[32,12,99]],
-
-	// buttons / encoder
-	[disable,"top",sTop,-20,-depth/2+12,0,"holes",[12,18]],
-	[disable,"top",sTop,0,0,0,"display-encoder"],
-	[disable,"top",sTop,0,-10,0,"cylinder",[7,99]],
-	[disable,"top",sTop,0,-10,0,"holes",[7,45]],
-
-	// power
-	[disable,"base",sBack, -30,0,0,"xt60-female"],
-	[enable, "base",sLeft,   0,0,0,"xt60-male"],
-	[enable, "base",sRight,  0,0,0,"xt60-male"],
-	[disable,"base",sLeft,  0,ws,0,"cube",[2,baseHeight,10]],
-
-	// usb to mcu
-	[enable,"top",sRight,0,-1,0,"cube",[12,7,21]],
-
-	// 80mm fan hole + mounts
-	[disable,"top",sTop,0,0,0,"holes",[4.5,fanHoleSpacing(80),fanHoleSpacing(80)]],
-	[disable,"top",sTop,0,0,0,"cylinder",[75,4]],
-
-	// row of xt60 ports on the back
-	for(x=[0])
-		[disable,"base",sBack,x,0,0,"xt60-male"],
-
-	// labels for xt60 ports
-	for(x=[-2:2])
-		[disable,"base",sBack,width/5*x,-11,0,"write",[
-			(x == 0) ? "PWR" : (x < 0) ? str(x+3) : str(x+2), 5, true]],
-
-	// back wire slots
-	for(x=[1,2])
-		[disable,"base",sBack,width/6*x,-4,90,"usbc"],
-
-	// front vents
-	for(x=[-width/2+10:10:width/2-10])
-		[disable,"base",sFront,x,-8,90,"usbc"],
-
-	// side vents
-	for(x=[-depth/2+10:10:depth/2-10])
-		[disable,"base",sLeft,-x,-8,90,"usbc"],
-	for(x=[-depth/2+10:10:depth/2-10])
-		[disable,"base",sRight,-x,-8,90,"usbc"],
 ];
+
+/*
+	Your box's cutouts: set cutouts = [ ... ]; in your own file.  It is
+	deliberately not given a default here, so it can use helper
+	variables you define in your file (see the note at the top).
+*/
+function boxCutouts() = is_undef(cutouts) ? [] : cutouts;
 
 // ===============================================================
 // addons
@@ -269,7 +238,8 @@ cutouts = [
 
 testAllSidesAO = disable;
 
-addons = [
+// put every addon on every side (set testAllSidesAO = enable)
+testAddons = [
 	[testAllSidesAO,"top", sTop,  0,0,0,"testModule"],
 	[testAllSidesAO,"top", sFront,0,0,0,"testModule"],
 	[testAllSidesAO,"top", sBack, 0,0,0,"testModule"],
@@ -280,26 +250,10 @@ addons = [
 	[testAllSidesAO,"base",sBack, 0,0,0,"testModule"],
 	[testAllSidesAO,"base",sLeft, 0,0,0,"testModule"],
 	[testAllSidesAO,"base",sRight,0,0,0,"testModule"],
-
-	[disable,"base",sBottom,0,depth/2-1,0,"standoffs",[4,2.8,15.8]],   // usb-c female red board
-	[disable,"base",sBottom,-width/2+32,-depth/2+20,0,"pushcage",["relay-h/low"]],
-	[disable,"base",sBottom, width/2-32,-depth/2+20,0,"pushcage",["relay-h/low"]],
-
-	// extra stiffening rims can go anywhere
-	[disable,"base",sBottom,0,0,0,"rim",[2,baseHeight]],
-	[disable,"top", sBottom,0,0,0,"rim",[2,topHeight]],
-
-	// button pref-board standoffs
-	[disable,"top",sTop,-span/2,-15,0,"standoffs",[2,2.8,44.5,32]],
-	[disable,"top",sTop, span/2,-15,0,"standoffs",[2,2.8,44.5,32]],
-
-	[disable,"base",sBottom,0,-20,90,"pushcage",["esp32-s3"]],
-	[disable,"base",sBottom,0,depth/2-30,0,"pushcage",["mini560-3.3"]],
-
-	// cages for switch modules
-	for(x=[-1.5:1.5])
-		[disable,"base",sBottom,x*35,-20,90,"pushcage",["greenswitch"]],
 ];
+
+// your box's addons: set addons = [ ... ]; in your own file (no default, like cutouts)
+function boxAddons() = is_undef(addons) ? [] : addons;
 
 // ===============================================================
 // board presets for the pushcage / twistcage addons
@@ -309,6 +263,8 @@ addons = [
 
 	Use them by name or index, e.g.
 	[enable,"base",sBottom,0,depth/2-40,0,"pushcage",["esp32-s3"]],
+
+	Add your own boards in your file with userParts = [ ... ]; (same layout).
 */
 
 parts = [
@@ -340,18 +296,21 @@ trtopPrint    = [
 	0
 ];
 
-if(showtop)
-	rotate((inplace) ? rottopInplace : rottopPrint)
-		translate((inplace) ? trtopInplace : trtopPrint)
-			process(top=pTop);
+// builds the box from the settings above (and your overrides)
+module hdbox() {
+	if(showtop)
+		rotate((inplace) ? rottopInplace : rottopPrint)
+			translate((inplace) ? trtopInplace : trtopPrint)
+				process(top=pTop);
 
-if(showBase)
-	translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight : 0])
-		process(top=pBase);
+	if(showBase)
+		translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight : 0])
+			process(top=pBase);
 
-if(showBasePlate)
-	translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight+0.001 : bottomThickness+1])
-		process(top=pPlate);
+	if(showBasePlate)
+		translate([0,-depth/2-ws-hingeDia/2,(inplace) ? -baseHeight+0.001 : bottomThickness+1])
+			process(top=pPlate);
+}
 
 module process(top) {
 	height = (top) ? topHeight : baseHeight;
@@ -456,7 +415,7 @@ module customCutouts(top=0) {
 	// wall thickness for each side
 	thickness = [ (top) ? topThickness : bottomThickness, ws,ws,ws,ws ];
 
-	for(entry = cutouts)
+	for(entry = concat(testCutouts,boxCutouts()))
 		if(entry[indexEnable] && forPart(entry,top)) {
 			t    = thickness[entry[indexSide]];
 			name = entry[indexModule];
@@ -486,7 +445,7 @@ module customCutouts(top=0) {
 					else if(name == "button")      coButtons(ws=t,rows=a[0],cols=a[1],bSpan=a[2],bScale=a[3],bSides=a[4]);
 					else if(name == "holes")       coHoles(ws=t,size=a[0],width=a[1],depth=a[2],shift=a[3]);
 					else if(name == "write")       coWrite(ws=t,t=a[0],size=a[1],flip=a[2]);
-					else echo(str("WARNING: unknown cutout module \"",name,"\""));
+					else userCutout(name=name,ws=t,args=a,top=top);
 				}
 		}
 }
@@ -494,7 +453,7 @@ module customCutouts(top=0) {
 module customAddons(top=0,bottomOnly=false) {
 	thickness = [ (top == pTop) ? topThickness : bottomThickness, ws,ws,ws,ws ];
 
-	for(entry = addons)
+	for(entry = concat(testAddons,boxAddons()))
 		if(entry[indexEnable] && forPart(entry,top)
 		   && (!bottomOnly || entry[indexSide] == sBottom)) {
 			t    = thickness[entry[indexSide]];
@@ -510,7 +469,7 @@ module customAddons(top=0,bottomOnly=false) {
 					else if(name == "pushcage")   aoPushCage(ws=t,s=a[0]);
 					else if(name == "cube")       aoCube(ws=t,w=a[0],d=a[1],h=a[2]);
 					else if(name == "rim")        aoRim(thickness=t,top=top,size=a[0],height=a[1]);
-					else echo(str("WARNING: unknown addon module \"",name,"\""));
+					else userAddon(name=name,ws=t,args=a,top=top);
 				}
 		}
 }
@@ -520,6 +479,25 @@ module customAddons(top=0,bottomOnly=false) {
 	default so it can't be forgotten.  customCutouts/customAddons pass
 	the correct thickness for the side being used.
 */
+
+/*
+	Your own cutout/addon modules
+
+	Any module name the library doesn't know is passed to userCutout() or
+	userAddon().  Define either one in your own file (after the include)
+	to add project specific modules without editing the library:
+
+	module userCutout(name,ws,args,top) {
+		if(name == "myDisplay") myDisplay(ws=ws);
+		else unknownModule(name);
+	}
+*/
+module userCutout(name,ws,args,top) { unknownModule(name); }
+module userAddon(name,ws,args,top)  { unknownModule(name); }
+
+module unknownModule(name) {
+	echo(str("WARNING: unknown cutout/addon module \"",name,"\""));
+}
 
 module coTestModule(ws) {
 	coIec(ws=ws);
@@ -543,27 +521,29 @@ module aoTestModule(ws) {
 	            boards only, but can be printed on side walls.
 */
 
+function allParts() = concat(parts, is_undef(userParts) ? [] : userParts);
+
 function partIndex(s) =
-	is_string(s) ? search([s],parts)[0] : s;
+	is_string(s) ? search([s],allParts())[0] : s;
 
 module aoTwistCage(ws,s) {
 	i = partIndex(s);
-	assert(is_num(i) && i >= 0 && i < len(parts),str("unknown part: ",s));
+	assert(is_num(i) && i >= 0 && i < len(allParts()),str("unknown part: ",s));
 
-	twistCage(ws=ws,width=parts[i][1],depth=parts[i][2],boardThickness=parts[i][3]);
+	twistCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3]);
 
 	translate([0,0,ws])
-		%text(parts[i][0],size=3,halign="center",valign="center");
+		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
 module aoPushCage(ws,s) {
 	i = partIndex(s);
-	assert(is_num(i) && i >= 0 && i < len(parts),str("unknown part: ",s));
+	assert(is_num(i) && i >= 0 && i < len(allParts()),str("unknown part: ",s));
 
-	pushCage(ws=ws,width=parts[i][1],depth=parts[i][2],boardThickness=parts[i][3]);
+	pushCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3]);
 
 	translate([0,0,ws])
-		%text(parts[i][0],size=3,halign="center",valign="center");
+		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
 module pushCage(ws,width,depth,boardThickness) {

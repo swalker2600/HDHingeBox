@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the example pictures used in README.md.
-# Each example overrides settings in HDHingeBox.scad with -D.
+# Each example starts from examples/default.scad and overrides settings with -D.
 # Needs OpenSCAD 2025 or newer (for --backend=manifold). On a machine
 # without a display, run it under xvfb-run.
 #
@@ -8,7 +8,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")"
-SCAD=../HDHingeBox.scad
+SCAD=../examples/default.scad
 SIZE=1200,900
 SCHEME="Tomorrow"
 
