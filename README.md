@@ -78,7 +78,7 @@ How the settings work:
 | `rims` | stiffening rim around the open end of each half |
 | `lipHeight` | rain-tight lip (not compatible with hinges) |
 | `basePlate` | put all floor addons on a separate drop-in plate |
-| `angle` | slope of the lid in degrees |
+| `angle` | slope of the lid in degrees. The lid takes the whole slope and the base keeps a flat top, so make `topHeight` tall enough for it |
 | `width`, `depth`, `topHeight`, `baseHeight` | inside dimensions (mm) |
 | `ws`, `topThickness`, `bottomThickness` | wall, lid and floor thickness |
 | `numHinges`, `hingeWidth`, `hingeBore` | hinge layout (`hingeWidth = screwLength/3`) |
@@ -172,7 +172,7 @@ module userCutout(name, ws, args, top) {
 
 - You can't add things to the outside of the lid or floor, since those faces sit on the print bed. Cut mounting holes and print feet separately instead.
 - Addons are added before cutouts are cut, so a cutout can cut into an addon.
-- Rims can't be used with an angled lid.
+- With an angled lid, rims only go on the base.
 - Hinges and a lid lip can't be combined.
 
 ## License

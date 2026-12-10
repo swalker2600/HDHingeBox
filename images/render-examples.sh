@@ -32,9 +32,10 @@ render default
 # 2. the same box, closed (inplace = true)
 render default-closed -D 'inplace=true' $FRONT
 
-# 3. sloped lid with display + encoder, USB-C and vents
+# 3. sloped lid with display + encoder, USB-C and vents.
+#    The lid takes the whole slope, so it is the taller half.
 render sloped-controller -D 'inplace=true' $FRONT \
-	-D 'angle=15' -D 'rims=false' -D 'width=100' -D 'depth=70' -D 'topHeight=20' -D 'baseHeight=30' \
+	-D 'angle=15' -D 'rims=false' -D 'width=100' -D 'depth=70' -D 'topHeight=30' -D 'baseHeight=20' \
 	-D 'topThickness=5.2' \
 	-D 'cutouts=[
 		[enable,"top", sTop,0,0,0,"display-encoder"],

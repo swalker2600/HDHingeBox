@@ -79,7 +79,7 @@ basePlate       = false;  // put all base/bottom addons onto a 1mm drop-in plate
 // box dimensions (inside, mm)
 // ===============================================================
 
-angle      = 0;    // lid slope in degrees
+angle      = 0;    // lid slope in degrees (the lid takes all of it, the base stays flat)
 width      = 90;
 depth      = 45;
 topHeight  = 15;
@@ -114,7 +114,24 @@ radius     = iradius + ichamfer + ws;
 ir         = radius - ws - ichamfer;
 or         = ir + ws;
 totalDepth = depth + (radius-iradius)*2 + hingeDia/2;
-slope      = tan(angle/2) * totalDepth;
+hingeY     = depth/2 + ws + hingeDia/2;   // y of the hinge axis
+slope      = tan(angle) * totalDepth;     // how far the lid's open edge drops from hinge to front
+
+// how far below topHeight the lid's open edge is at y (0 at the hinge)
+function lidDrop(y) = tan(angle) * (hingeY - y);
+
+/*
+	The base has a flat top, so a point at y on the base's rim meets the
+	lid at a distance (hingeY-y)/cos(angle) along the lid's sloped edge.
+	lidY() is that point in the lid, used to line up the magnets, and
+	lidShrink is how far the lid's front wall moves in so the lid's edge
+	ends where the base's does.
+*/
+function lidY(y) = hingeY - (hingeY - y) * cos(angle);
+lidShrink  = (hingeY + depth/2 + ws) * (1 - cos(angle));
+
+// y of a front/back magnet in the base (yside = -1 front, 1 back)
+function supportY(yside,shift=0) = yside * (depth/2 + ws - or - shift + ir - supportRadius);
 
 /*
 	Test part: intersect the box with a width x depth x height block
@@ -139,9 +156,9 @@ buttonEFoot       = 0.2;  // enlarge frame hole for elephant foot
 // ===============================================================
 
 assert(!hinges || lipHeight == 0, "hinges and lips are not compatible");
-assert(baseHeight-slope > bottomThickness, "angle too sharp for baseHeight");
+assert(baseHeight > bottomThickness, "baseHeight must be > bottomThickness");
 assert(topHeight >= topThickness, "topHeight must be >= topThickness");
-assert(topHeight-slope > topThickness, "angle too sharp for topHeight");
+assert(topHeight-slope > topThickness, str("angle too sharp for topHeight: the lid drops ",slope,"mm, so topHeight must be > ",slope+topThickness));
 assert(!showBasePlate || basePlate, "can not show basePlate if basePlate is false");
 
 if(supportRadius > ir)
@@ -338,7 +355,8 @@ module process(top) {
 					if(supports)
 						supports(top=top);
 
-					if(rims)
+					// the lid's open edge is sloped, so only the base gets a rim
+					if(rims && (angle == 0 || top == pBase))
 						aoRim(thickness=ws,top=top,height=height-((top) ? 0 : lipHeight));
 				}
 			}
@@ -390,7 +408,7 @@ module locate(entry,top=0) {
 	s = entry[indexSide];
 
 	pos = [ [0,0,0],
-	        [0,-depth/2-ws,height/2],
+	        [0,-depth/2-ws+((top == pTop) ? lidShrink : 0),height/2],
 	        [0, depth/2+ws,height/2],
 	        [-width/2-ws,0,height/2],
 	        [ width/2+ws,0,height/2] ];
@@ -459,6 +477,18 @@ module customAddons(top=0,bottomOnly=false) {
 			t    = thickness[entry[indexSide]];
 			name = entry[indexModule];
 			a    = entry[indexArgs];
+
+			// an angled lid gets shallower toward the front, warn if an addon
+			// on the lid's floor would stick out past its open edge
+			if(top == pTop && angle && entry[indexSide] == sBottom
+			   && (name == "standoffs" || name == "cube")) {
+				ah     = (name == "standoffs") ? ((a[0]) ? a[0] : 5) : a[2];
+				reach  = max([for(v = (name == "standoffs") ? [a[2],a[3]] : [a[0],a[1]]) is_num(v) ? v : 0]) / 2;
+				room   = topHeight - topThickness - lidDrop(entry[indexDepth] - reach);
+				if(ah > room)
+					echo(str("WARNING: lid ",name," at y=",entry[indexDepth]," is ",ah,
+					         "mm tall but the angled lid is only ",room,"mm deep there"));
+			}
 
 			locate(entry,top)
 				showAs(entry[indexEnable]) {
@@ -647,7 +677,7 @@ module aoCube(ws,w,d,h) {
 
 // stiffening rim around the outside of a box half
 module aoRim(thickness,top,size,height) {
-	assert(angle == 0,"can not use rims with angled tops");
+	assert(angle == 0 || top == pBase,"can not use rims on an angled lid");
 
 	s = (size) ? size : ws*3;
 	h = (height) ? height : (top == pTop) ? topHeight : baseHeight;
@@ -1014,9 +1044,11 @@ module roundHalo(ws,d) {
 
 module boxHalf(top=0) {
 	height = (top) ? topHeight : baseHeight;
+	shrink = (top == pTop) ? lidShrink : 0;   // angled lid: front wall moves in
 
 	difference() {
-		roundedBox([width,depth,height],center=false,radius=ws+ichamfer+iradius,ws=ws,outside=false,
+		translate([0,shrink/2,0])
+		roundedBox([width,depth-shrink,height],center=false,radius=ws+ichamfer+iradius,ws=ws,outside=false,
 		           bottom=(top) ? topThickness : bottomThickness,chamfer=chamfer,ichamfer=ichamfer,chamfertop=false);
 
 		if(angle)
@@ -1024,10 +1056,12 @@ module boxHalf(top=0) {
 	}
 }
 
+// the slope is cut from the lid only; the base keeps a flat top
 module angleWedge(top=0) {
-	height = (top) ? topHeight : baseHeight;
+	height = topHeight;
 
-	translate([0,depth/2+hingeDia/2+ws,height+0.01])
+	if(top == pTop)
+	translate([0,hingeY,height+0.01])
 		rotate([90,0,-90])
 			linear_extrude(width*2,center=true)
 				polygon([ [0,0], [totalDepth,0], [totalDepth,-slope] ]);
@@ -1078,7 +1112,7 @@ module screwHoles(top) {
 
 	assert(ir+ws >= 3.2/2,"screwHoles need inside radius + ws >= 1.6");
 
-	corners(shift=supportShift)
+	corners(shift=supportShift,top=top)
 		translate([$x*shift, $y*shift, h-supportHeight])
 			cylinder(h=(taperedSupports) ? supportHeight+0.001 : maxSupportHeight,
 			         d=(top) ? 3.2 : 2.8, center=false);
@@ -1089,9 +1123,20 @@ module magHoles(top) {
 	h = (top) ? topHeight : baseHeight;
 	shift = ir - supportRadius;
 
-	corners(shift=supportShift)
-		translate([$x*shift, $y*shift, h-(3.2 + ((top) ? lipHeight : 0) + slope)])
-			rotate([angle/2,0,0])
+	dd = 3.2 + ((top) ? lipHeight : 0);   // pocket depth
+
+	corners(shift=supportShift,top=top)
+		if(top == pTop)
+			// lid: square to the sloped edge, placed to meet the base magnet
+			let(drop = lidDrop(magnetY(top)))
+				assert(h - drop - dd > topThickness,
+				       "lid too shallow at the front for the magnets, increase topHeight")
+				translate([$x*shift, magnetDY(top), h-drop])
+					rotate([angle,0,0])
+						translate([0,0,-dd])
+							cylinder(h=h,d=magDia);
+		else
+			translate([$x*shift, $y*shift, h-dd])
 				cylinder(h=h,d=magDia);
 }
 
@@ -1103,8 +1148,8 @@ module supports(top) {
 	dia = supportDia;
 
 	difference() {
-		corners() {
-			translate([$x*shift, $y*shift, 0])
+		corners(top=top) {
+			translate([$x*shift, magnetDY(top), 0])
 				cylinder(h=h,d=dia,center=false);
 
 			intersection() {
@@ -1120,17 +1165,31 @@ module supports(top) {
 	}
 }
 
+// an angled lid's front corners follow its front wall in
+function cornerDY(yside,top) = (top == pTop && yside < 0) ? lidShrink : 0;
+
+/*
+	y of a magnet/support center from its corner (call inside corners()).
+	In an angled lid it is moved so it meets the magnet in the base.
+*/
+function magnetDY(top) = $y*(ir - supportRadius) +
+	((top == pTop) ? lidY(supportY($y,supportShift)) - supportY($y,supportShift) - cornerDY($y,top) : 0);
+
+// y of a magnet center in the half's own coordinates
+function magnetY(top) =
+	(top == pTop) ? lidY(supportY($y,supportShift)) : supportY($y,supportShift);
+
 /*
 	place children at each corner that gets a support.
 	With hinges only the front two corners are used.
 	Sets $x, $y (-1 or 1) for the corner.
 */
-module corners(shift=0,outside=false) {
+module corners(shift=0,outside=false,top=pBase) {
 	w = (outside) ? width : width + ws*2;
 	d = (outside) ? depth : depth + ws*2;
 
 	for(x=[-1,1], y=(hinges) ? [-1] : [-1,1])
-		translate([x*(w/2-or-shift), y*(d/2-or-shift), 0]) {
+		translate([x*(w/2-or-shift), y*(d/2-or-shift) + cornerDY(y,top), 0]) {
 			$x = x;
 			$y = y;
 			$shift = shift;
@@ -1139,31 +1198,33 @@ module corners(shift=0,outside=false) {
 }
 
 // one tapered corner support
-module tCorner(h) {
+//   cy     - y of the collar center from the corner (default $y*shift)
+//   collar - collar height
+module tCorner(h,cy,collar=supportCollar) {
 	dia = supportDia;
 	shift = ir - supportRadius;
 
 	hull() {
-		translate([0,0,-supportCollar])
+		translate([0,0,-collar])
 			hull() {
-				translate([$x*shift, $y*shift, 0])
-					cylinder(h=supportCollar,d=dia);
+				translate([$x*shift, is_undef(cy) ? $y*shift : cy, 0])
+					cylinder(h=collar,d=dia);
 
 				// fill the small gap left by the radius difference
 				intersection() {
-					translate([$x*dia/2, $y*dia/2, supportCollar/2])
-						cube([dia,dia,supportCollar],center=true);
+					translate([$x*dia/2, $y*dia/2, collar/2])
+						cube([dia,dia,collar],center=true);
 
-					cylinder(h=supportCollar,r=or);
+					cylinder(h=collar,r=or);
 				}
 			}
 
-		if((h-supportCollar) >= dia)
+		if((h-collar) >= dia)
 			translate([cos(45)*ir*$x, sin(45)*ir*$y, -h])
 				cylinder(h=0.001,r=0.001);
 		else
 			translate([0,0,-h])
-				cylinder(h=0.001,d=dia-(h-supportCollar));
+				cylinder(h=0.001,d=dia-(h-collar));
 	}
 }
 
@@ -1171,12 +1232,15 @@ module taperedSupports(top) {
 	h = (top) ? topHeight : baseHeight;
 	thickness = (top) ? topThickness : bottomThickness;
 	dia = supportBore + supportWS;
-	supportHeight = min(tan(60)*(dia+supportCollar), h-thickness);
 
 	translate([0,0,h])
 		difference() {
-			corners()
-				tCorner(h=supportHeight);
+			corners(top=top)
+				// on an angled lid the support starts at the sloped edge, not at h
+				let(drop = (top == pTop) ? lidDrop(magnetY(top)) : 0,
+				    supportHeight = min(tan(60)*(dia+supportCollar), h-thickness-drop))
+					translate([0,0,-drop])
+						tCorner(h=supportHeight,cy=magnetDY(top),collar=min(supportCollar,supportHeight));
 
 			if(angle)
 				translate([0,0,-h])
