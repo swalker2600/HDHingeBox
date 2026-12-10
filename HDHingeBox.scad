@@ -1268,8 +1268,12 @@ module taperedSupports(top) {
 	translate([0,0,h])
 		difference() {
 			corners(top=top)
-				// on an angled lid the support starts at the sloped edge, not at h
-				let(drop = (top == pTop) ? lidDrop(magnetY(top)) : 0,
+				// on an angled lid, raise the support so its highest point (the
+				// edge nearest the hinge) meets the sloped edge; the wedge cut
+				// below then trims its top flush with the open end of the lid
+				let(backY = ($y < 0) ? magnetY(top) + supportDia/2
+				                     : $y*(depth/2+ws-or) + cornerDY($y,top) + or,
+				    drop = (top == pTop) ? lidDrop(backY) : 0,
 				    supportHeight = min(tan(60)*(dia+supportCollar), h-thickness-drop))
 					translate([0,0,-drop])
 						tCorner(h=supportHeight,cy=magnetDY(top),collar=min(supportCollar,supportHeight));
