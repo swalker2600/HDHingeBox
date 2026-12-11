@@ -108,6 +108,7 @@ supportDia    = supportBore + supportWS*2;
 supportRadius = supportDia/2;
 supportShift  = 0;
 supportCollar = 8;   // how far the tapered support collar comes down
+magPocket     = 3.2; // magnet pocket depth
 
 // derived values - don't edit
 radius     = iradius + ichamfer + ws;
@@ -1155,13 +1156,13 @@ module magHoles(top) {
 	h = (top) ? topHeight : baseHeight;
 	shift = ir - supportRadius;
 
-	dd = 3.2 + ((top) ? lipHeight : 0);   // pocket depth
+	dd = magDepth(top);
 
 	corners(shift=supportShift,top=top)
 		if(top == pTop)
 			// lid: square to the sloped edge, placed to meet the base magnet
 			let(drop = lidDrop(magnetY(top)))
-				assert(h - drop - dd > topThickness,
+				assert(h - drop - magDrop(top) > topThickness,
 				       "lid too shallow at the front for the magnets, increase topHeight")
 				translate([$x*shift, magnetDY(top), h-drop])
 					rotate([angle,0,0])
@@ -1181,8 +1182,8 @@ module supports(top) {
 
 	difference() {
 		corners(top=top) {
-			translate([$x*shift, magnetDY(top), 0])
-				cylinder(h=h,d=dia,center=false);
+			translate([$x*shift, magnetDY(top) + collarDY(top), 0])
+				cylinder(h=h,r=collarRadius(top),center=false);
 
 			intersection() {
 				translate([$x*(dia/3+shift), $y*(dia/3+shift), h/2+thickness])
@@ -1212,6 +1213,26 @@ function magnetY(top) =
 	(top == pTop) ? lidY(supportY($y,supportShift)) : supportY($y,supportShift);
 
 /*
+	An angled lid's magnet pocket is square to the sloped edge, so it
+	leans toward the hinge by the lid angle while its support collar
+	stays upright.  Left alone the pocket's bottom eats into the side of
+	the collar (only ~0.5mm left at 15 degrees, none at 30).  So the
+	collar is moved toward the lean and grown just enough to keep at
+	least supportWS of wall all round the pocket, at any angle.
+*/
+function magDepth(top) = magPocket + ((top) ? lipHeight : 0);
+function magTilt(top)  = (magHoles && top == pTop) ? angle : 0;
+
+// y offset of the collar from the magnet center: half the pocket's lean
+function collarDY(top) = magDepth(top)*sin(magTilt(top))/2;
+
+function collarRadius(top) = max(supportRadius,
+	magDia/2*cos(magTilt(top)) + collarDY(top) + supportWS);
+
+// how far the pocket's lowest point is below where its center meets the edge
+function magDrop(top) = magDepth(top)*cos(magTilt(top)) + magDia/2*sin(magTilt(top));
+
+/*
 	place children at each corner that gets a support.
 	With hinges only the front two corners are used.
 	Sets $x, $y (-1 or 1) for the corner.
@@ -1232,8 +1253,8 @@ module corners(shift=0,outside=false,top=pBase) {
 // one tapered corner support
 //   cy     - y of the collar center from the corner (default $y*shift)
 //   collar - collar height
-module tCorner(h,cy,collar=supportCollar) {
-	dia = supportDia;
+//   dia    - collar diameter
+module tCorner(h,cy,collar=supportCollar,dia=supportDia) {
 	shift = ir - supportRadius;
 
 	hull() {
@@ -1271,12 +1292,17 @@ module taperedSupports(top) {
 				// on an angled lid, raise the support so its highest point (the
 				// edge nearest the hinge) meets the sloped edge; the wedge cut
 				// below then trims its top flush with the open end of the lid
-				let(backY = ($y < 0) ? magnetY(top) + supportDia/2
+				let(backY = ($y < 0) ? magnetY(top) + collarDY(top) + collarRadius(top)
 				                     : $y*(depth/2+ws-or) + cornerDY($y,top) + or,
 				    drop = (top == pTop) ? lidDrop(backY) : 0,
+				    // the collar must reach below the bottom of the magnet pocket
+				    pocket = (magHoles) ? ((top == pTop) ? lidDrop(magnetY(top)) : 0) - drop
+				                          + magDrop(top) + supportWS : 0,
 				    supportHeight = min(tan(60)*(dia+supportCollar), h-thickness-drop))
 					translate([0,0,-drop])
-						tCorner(h=supportHeight,cy=magnetDY(top),collar=min(supportCollar,supportHeight));
+						tCorner(h=supportHeight,cy=magnetDY(top) + collarDY(top),
+						        collar=min(max(supportCollar,pocket),supportHeight),
+						        dia=collarRadius(top)*2);
 
 			if(angle)
 				translate([0,0,-h])
