@@ -157,6 +157,17 @@ module userCutout(name, ws, args, top) {
 }
 ```
 
+### Test coupons
+
+To check the fit of a cutout before printing a whole box, print a coupon: a flat plate with just that cutout in it. Make a file with:
+
+```openscad
+include <HDHingeBox/HDHingeBox.scad>
+coupon(name="display-tft240x240rect", ws=2);
+```
+
+Any cutout name works, including `args` for the ones that take them (for example `coupon(name="cylinder", ws=2, args=[12,0]);`). `margin` sets the border around the cutout (default 5 mm). Print it outside face down, the same way the wall faces on the box.
+
 ### Adding your own module
 
 1. Set `testAllSides = enable` (or `testAllSidesAO` for addons).

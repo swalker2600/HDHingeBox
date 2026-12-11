@@ -452,45 +452,62 @@ module customCutouts(top=0) {
 	thickness = [ (top) ? topThickness : bottomThickness, ws,ws,ws,ws ];
 
 	for(entry = concat(testCutouts,boxCutouts()))
-		if(entry[indexEnable] && forPart(entry,top)) {
-			t    = thickness[entry[indexSide]];
-			name = newCutoutName(entry[indexModule]);
-			a    = entry[indexArgs];
-
-			if(name != entry[indexModule])
-				echo(str("NOTE: cutout name \"",entry[indexModule],"\" is deprecated, use \"",name,"\""));
-
+		if(entry[indexEnable] && forPart(entry,top))
 			locate(entry,top)
-				showAs(entry[indexEnable]) {
-					if(name == "testModule")       coTestModule(ws=t);
+				showAs(entry[indexEnable])
+					cutoutByName(name=entry[indexModule],ws=thickness[entry[indexSide]],args=entry[indexArgs],top=top);
+}
 
-					// displays: display-TYPE WIDTHxHEIGHT OPTION
-					else if(name == "display-oled128x64-1.3in")         coDisplay_oled128x64_1_3in(ws=t);
-					else if(name == "display-oled128x64-1.3in-encoder") coDisplay_oled128x64_1_3inEncoder(ws=t);
-					else if(name == "display-oled128x64-2.42in")        coDisplay_oled128x64_2_42in(ws=t);
-					else if(name == "display-tft240x240round")          coDisplay_tft240x240round(ws=t);
-					else if(name == "display-tft240x240rect")           coDisplay_tft240x240rect(ws=t);
-					else if(name == "display-lcd16x2")                  coDisplay_lcd16x2(ws=t);
+// draw one cutout by name, centered at the origin with the wall at z 0..ws
+// (z=0 is the outside face). Legacy names are mapped to their new names.
+module cutoutByName(name,ws,args=[],top=pTop) {
+	if(newCutoutName(name) != name)
+		echo(str("NOTE: cutout name \"",name,"\" is deprecated, use \"",newCutoutName(name),"\""));
+	cutoutByNewName(name=newCutoutName(name),ws=ws,args=args,top=top);
+}
 
-					else if(name == "halo")        halo(ws=t,w=a[0],d=a[1]);
-					else if(name == "knockout")    knockout(ws=t,rect=[a[0],a[1]],halo=a[2],spin=a[3],holes=a[4],hsize=a[5]);
-					else if(name == "slots")       coSlots(ws=t,dia=a[0],length=a[1],count=a[2],vertical=a[3]);
-					else if(name == "xt60-male")   coXt60Male(ws=t);
-					else if(name == "xt60-female") coXt60Female(ws=t);
-					else if(name == "usbc")        coUsbC(ws=t,halo=a[0]);
-					else if(name == "zipcord")     coZipcord(ws=t);
-					else if(name == "powerbutton") coPowerButton(ws=t);
-					else if(name == "pot")         coPot(ws=t);
-					else if(name == "iec")         coIec(ws=t);
-					else if(name == "cylinder")    coCylinder(ws=t,d=a[0],halo=a[1]);
-					else if(name == "cube")        coCube(ws=t,w=a[0],d=a[1],h=a[2],halo=a[3]);
-					else if(name == "window")      coWindow(ws=t,w=a[0],d=a[1],radius=a[2]);
-					else if(name == "button")      coButtons(ws=t,rows=a[0],cols=a[1],bSpan=a[2],bScale=a[3],bSides=a[4]);
-					else if(name == "holes")       coHoles(ws=t,size=a[0],width=a[1],depth=a[2],shift=a[3]);
-					else if(name == "write")       coWrite(ws=t,t=a[0],size=a[1],flip=a[2]);
-					else userCutout(name=name,ws=t,args=a,top=top);
-				}
-		}
+module cutoutByNewName(name,ws,args,top) {
+	a = args;
+	if(name == "testModule")       coTestModule(ws=ws);
+
+	// displays: display-TYPE WIDTHxHEIGHT OPTION
+	else if(name == "display-oled128x64-1.3in")         coDisplay_oled128x64_1_3in(ws=ws);
+	else if(name == "display-oled128x64-1.3in-encoder") coDisplay_oled128x64_1_3inEncoder(ws=ws);
+	else if(name == "display-oled128x64-2.42in")        coDisplay_oled128x64_2_42in(ws=ws);
+	else if(name == "display-tft240x240round")          coDisplay_tft240x240round(ws=ws);
+	else if(name == "display-tft240x240rect")           coDisplay_tft240x240rect(ws=ws);
+	else if(name == "display-lcd16x2")                  coDisplay_lcd16x2(ws=ws);
+
+	else if(name == "halo")        halo(ws=ws,w=a[0],d=a[1]);
+	else if(name == "knockout")    knockout(ws=ws,rect=[a[0],a[1]],halo=a[2],spin=a[3],holes=a[4],hsize=a[5]);
+	else if(name == "slots")       coSlots(ws=ws,dia=a[0],length=a[1],count=a[2],vertical=a[3]);
+	else if(name == "xt60-male")   coXt60Male(ws=ws);
+	else if(name == "xt60-female") coXt60Female(ws=ws);
+	else if(name == "usbc")        coUsbC(ws=ws,halo=a[0]);
+	else if(name == "zipcord")     coZipcord(ws=ws);
+	else if(name == "powerbutton") coPowerButton(ws=ws);
+	else if(name == "pot")         coPot(ws=ws);
+	else if(name == "iec")         coIec(ws=ws);
+	else if(name == "cylinder")    coCylinder(ws=ws,d=a[0],halo=a[1]);
+	else if(name == "cube")        coCube(ws=ws,w=a[0],d=a[1],h=a[2],halo=a[3]);
+	else if(name == "window")      coWindow(ws=ws,w=a[0],d=a[1],radius=a[2]);
+	else if(name == "button")      coButtons(ws=ws,rows=a[0],cols=a[1],bSpan=a[2],bScale=a[3],bSides=a[4]);
+	else if(name == "holes")       coHoles(ws=ws,size=a[0],width=a[1],depth=a[2],shift=a[3]);
+	else if(name == "write")       coWrite(ws=ws,t=a[0],size=a[1],flip=a[2]);
+	else userCutout(name=name,ws=ws,args=a,top=top);
+}
+
+// test coupon: a flat plate of thickness ws with one cutout in it, for
+// checking fit before printing a whole box. Print it outside face down.
+//   coupon(name="display-tft240x240rect",ws=2);
+// margin is the plate border around the cutout's footprint.
+module coupon(name,ws=ws,args=[],margin=5,top=pTop) {
+	difference() {
+		translate([0,0,0.001]) linear_extrude(ws-0.002)
+			offset(delta=margin) hull() projection(cut=false)
+				cutoutByName(name=name,ws=ws,args=args,top=top);
+		cutoutByName(name=name,ws=ws,args=args,top=top);
+	}
 }
 
 module customAddons(top=0,bottomOnly=false) {
@@ -876,7 +893,8 @@ module coPot(ws,halo=15,spin=0,notches=1) {
 module coXt60Male(ws,halo=5) {
 	cube([16,9,ws*2.1],center=true);
 	holes(width=20.5,size=2.8,height=ws*2.1);
-	halo(ws=ws,w=24+halo,d=9+halo);
+    translate([0,0,ws/2])
+	halo(ws=ws,w=29,d=14);
 }
 
 module coXt60Female(ws,halo=13) {
@@ -941,11 +959,17 @@ module coDisplay_tft240x240round(ws,halo=8) {
 		holes(width=19,size=3.2,height=ws+0.1);
 }
 
+//coupon(name="display-tft240x240rect",ws=3);
+
 // rectangular 240x240 tft (measurements not test printed yet)
 module coDisplay_tft240x240rect(ws,halo=8) {
-	knockout(ws=ws,rect=[31,27],r=2,halo=halo);
-
-	translate([0,1,ws/2+0.6])
+	knockout(ws=ws,rect=[30,27],r=0,halo=0);
+    
+    shift = 6;
+    translate([shift/2-1.5,0,ws-1.7])
+        knockout(ws=ws,rect=[30+shift,18],r=0,halo=0);
+        
+	translate([0,0,ws/2])
 		holes(width=34,depth=23,size=2.3,height=ws);
 }
 
@@ -1062,7 +1086,7 @@ module knockout(ws,rect=[10,10],r=0.8,halo=10,spin=0,holes=0,hsize=2.8) {
 	for a <=3mm panel can click into a thicker wall
 */
 module halo(ws,w=20,d=20,radius=3) {
-	translate([0,0,1.6])
+//	translate([0,0,1.6])
 		roundedCube([w,d,ws],radius=radius,center=false);
 }
 
