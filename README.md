@@ -30,7 +30,7 @@ The default box is [`examples/default.scad`](examples/default.scad). The setting
    git clone https://github.com/swalker2600/HDHingeBox ~/github/HDHingeBox
    ln -s ~/github/HDHingeBox ~/.local/share/OpenSCAD/libraries/HDHingeBox
    ```
-3. Copy [`examples/default.scad`](examples/default.scad) into your project and change its include to `include <HDHingeBox/HDHingeBox.scad>`.
+3. Copy [`examples/default.scad`](examples/default.scad) into your project and change its include to `include <HDHingeBox/HDHingeBox.scad>`. [`examples/template.scad`](examples/template.scad) is a blank starting point that lists every cutout and addon, all disabled.
 4. Set the options you need, then the `cutouts` and `addons` tables, then call `hdbox();`.
 5. Preview (F5), render (F6), and export STL.
 
@@ -156,6 +156,17 @@ module userCutout(name, ws, args, top) {
     else unknownModule(name);   // keeps the warning for typos
 }
 ```
+
+### Test coupons
+
+To check the fit of a cutout before printing a whole box, print a coupon: a flat plate with just that cutout in it. Make a file with:
+
+```openscad
+include <HDHingeBox/HDHingeBox.scad>
+coupon(name="display-tft240x240rect", ws=2);
+```
+
+Any cutout name works, including `args` for the ones that take them (for example `coupon(name="cylinder", ws=2, args=[12,0]);`). `margin` sets the border around the cutout (default 5 mm). Print it outside face down, the same way the wall faces on the box.
 
 ### Adding your own module
 
