@@ -58,6 +58,7 @@ cutouts = [
 	// displays
 	[disable,"top",sTop,0,0,0,"display-oled128x64-1.3in"],
 	[disable,"top",sTop,0,0,0,"display-oled128x64-1.3in-encoder"],  // needs topThickness >= 5.2
+	[disable,"top",sTop,0,0,0,"display-tft320x240-2.0in-encoder"],  // needs topThickness >= 5.8
 	[disable,"top",sTop,0,0,0,"display-oled128x64-2.42in"],
 	[disable,"top",sTop,0,0,0,"display-tft240x240round"],
 	[disable,"top",sTop,0,0,0,"display-tft240x240rect"],

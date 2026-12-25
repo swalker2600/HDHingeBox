@@ -476,6 +476,7 @@ module cutoutByNewName(name,ws,args,top) {
 	else if(name == "display-oled128x64-2.42in")        coDisplay_oled128x64_2_42in(ws=ws);
 	else if(name == "display-tft240x240round")          coDisplay_tft240x240round(ws=ws);
 	else if(name == "display-tft240x240rect")           coDisplay_tft240x240rect(ws=ws);
+	else if(name == "display-tft320x240-2.0in-encoder") coDisplay_tft320x240_2_0inEncoder(ws=ws);
 	else if(name == "display-lcd16x2")                  coDisplay_lcd16x2(ws=ws);
 
 	else if(name == "halo")        halo(ws=ws,w=a[0],d=a[1]);
@@ -1082,6 +1083,107 @@ module coDisplay_oled128x64_1_3inEncoder(ws,throughHole=false,withButtons=true) 
 			translate([0,0,0.6])
 				holes(width=59,depth=29,size=2.8,height=ws);
 	}
+}
+
+/*
+	2.0" 320x240 tft (ST7789) + encoder + button board, 59.5 x 69.2mm
+
+	Rotate 0 puts the screen toward the back of the lid and the knob and
+	button toward the front.  Use it on the top/bottom only.
+
+	The board screws to four posts that end level with the inside of the
+	wall, so the front of the pcb is at z=ws and everything on it reaches
+	into the wall.  The part heights are measured from the front of the pcb.
+
+	The knob goes through the wall, so it can stay on the encoder.
+
+	The board size was measured with calipers.  Everything else was worked
+	out from a photo and isn't test printed yet: print a coupon() and check
+	the three heights first.
+*/
+module coDisplay_tft320x240_2_0inEncoder(ws,withButtons=showButtons,
+		screenHeight=3.5,encoderHeight=4.6,buttonHeight=5.0) {
+	w = 59.5;
+	d = 69.2;
+	screwW = 54;     // mounting hole spacing
+	screwD = 63.5;
+	knobHole = 15;   // the knob is 13.5
+
+	// the part furthest into the wall is the button
+	assert(ws >= buttonHeight+0.8,"ws is too thin for the display-tft320x240-2.0in-encoder cutout");
+
+	// centers, as seen from the front of the board
+	panel   = [ -0.25,   9.55];   // the whole tft panel
+	glass   = [ -3.5,    9.5 ];   // the part of it that lights up
+	encoder = [ -9.3,  -24.45];
+	button  = [  9.65, -24.45];
+
+	/*
+		x is mirrored above, because this is drawn from the inside of the
+		wall: the encoder is right of the button seen from the front.
+	*/
+
+	// room for the small parts and solder joints, around the four posts
+	translate([0,0,ws-2.5])
+		difference() {
+			translate([0,0,ws/2])
+				roundedCube([w+1,d+1,ws],radius=3,center=true);
+
+			holes(width=screwW,depth=screwD,size=5,height=ws*3);
+		}
+
+	// tft panel, and a window that opens up toward the outside
+	translate([panel[0],panel[1],ws-screenHeight])
+		roundedCube([53.2,37.6,ws],radius=0.5,center=false);
+
+	translate([glass[0],glass[1],0])
+		hull() {
+			translate([0,0,ws-screenHeight])
+				roundedCube([42.6,33,0.02],radius=0.5,center=true);
+			translate([0,0,-0.01])
+				roundedCube([42.6+3,33+3,0.02],radius=1.5,center=true);
+		}
+
+	// encoder: body and side tabs, then the knob
+	translate([encoder[0],encoder[1],0]) {
+		translate([0,0,ws-encoderHeight])
+			roundedCube([18,14.5,ws],radius=0.5,center=false);
+
+		cylinder(h=ws*3,d=knobHole,center=true);
+	}
+
+	// 12x12 switch, and a print-in-place cap that sits over its plunger
+	translate([button[0],button[1],0]) {
+		ledge = ws - buttonHeight;   // wall left in front of the switch
+		capD  = 9.2;                 // cap diameter on the outside
+		capH  = ledge + 0.9;
+		gap   = 0.45;
+
+		difference() {
+			union() {
+				translate([0,0,ledge])
+					roundedCube([13.6,13.6,ws],radius=0.5,center=false);
+
+				translate([0,0,-0.01])
+					cylinder(h=ledge+0.02,d1=capD+gap*2,d2=capD+gap*2+ledge*2);
+			}
+
+			// 45 degree sides: the cap can't fall out of the front
+			if(withButtons)
+				difference() {
+					translate([0,0,-0.02])
+						cylinder(h=capH,d1=capD,d2=min(capD+capH*2,12.4));
+
+					// the plunger is 6.8
+					translate([0,0,ledge-0.2])
+						cylinder(h=ws,d=7.6);
+				}
+		}
+	}
+
+	// self tapping holes for M3 screws
+	translate([0,0,1.2])
+		holes(width=screwW,depth=screwD,size=2.8,height=ws*2,center=false);
 }
 
 // generic rectangular knockout with optional halo and corner holes
