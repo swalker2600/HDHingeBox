@@ -477,6 +477,7 @@ module cutoutByNewName(name,ws,args,top) {
 	else if(name == "display-tft240x240round")          coDisplay_tft240x240round(ws=ws);
 	else if(name == "display-tft240x240rect")           coDisplay_tft240x240rect(ws=ws);
 	else if(name == "display-tft320x240-2.0in-encoder") coDisplay_tft320x240_2_0inEncoder(ws=ws);
+	else if(name == "display-oled128x64-1.3in-encoder-v2") coDisplay_oled128x64_1_3inEncoderV2(ws=ws);
 	else if(name == "display-lcd16x2")                  coDisplay_lcd16x2(ws=ws);
 
 	else if(name == "halo")        halo(ws=ws,w=a[0],d=a[1]);
@@ -1180,6 +1181,108 @@ module coDisplay_tft320x240_2_0inEncoder(ws,withButtons=showButtons,
 				}
 		}
 	}
+
+	// self tapping holes for M3 screws
+	translate([0,0,1.2])
+		holes(width=screwW,depth=screwD,size=2.8,height=ws*2,center=false);
+}
+
+/*
+	1.3" oled (SH1106) + encoder + CONFIRM/BACK button board, 35.25 x 65mm.
+	The same board as display-oled128x64-1.3in-encoder, drawn the way the
+	2.0" tft one is: board on four posts, part heights from the pcb.
+
+	Rotate 0 puts the screen toward the back of the lid and the knob and
+	buttons toward the front.  Use it on the top/bottom only.
+
+	The board screws to four posts that end level with the inside of the
+	wall, so the front of the pcb is at z=ws and everything on it reaches
+	into the wall.  The part heights are measured from the front of the pcb.
+
+	The hole spacing is from the older cutout.  The part positions were
+	worked out from a photo and the heights are typical values, so print
+	the coupon and check them first.
+*/
+
+//coupon(name="display-oled128x64-1.3in-encoder-v2",ws=6,margin=3);
+
+module coDisplay_oled128x64_1_3inEncoderV2(ws,withButtons=showButtons,
+		screenHeight=2.6,encoderHeight=4.6,switchHeight=2.5,plungerHeight=4.3) {
+	w = 35.25;
+	d = 65;
+	screwW = 29;     // mounting hole spacing
+	screwD = 59;
+	knobHole = 15;   // the knob is 13.5
+
+	// the plunger reaches furthest into the wall
+	assert(ws >= plungerHeight+1.2,"ws is too thin for the display-oled128x64-1.3in-encoder-v2 cutout");
+
+	/*
+		centers.  x is mirrored, because this is drawn from the inside of
+		the wall: seen from the front, CONFIRM is on the left and BACK on
+		the right.
+	*/
+	panel   = [  0.8,  11.6];   // the whole oled glass
+	glass   = [ -1.2,  11.6];   // the part of it that lights up
+	encoder = [  1.0, -20.4];
+	confirm = [ 13.0, -20.8];
+	back    = [-11.8, -20.8];
+
+	// room for the small parts and solder joints, around the four posts
+	translate([0,0,ws-2.5])
+		difference() {
+			translate([0,0,ws/2])
+				roundedCube([w+1,d+1,ws],radius=3,center=true);
+
+			holes(width=screwW,depth=screwD,size=5,height=ws*3);
+		}
+
+	// oled glass, and a window that opens up toward the outside
+	translate([panel[0],panel[1],ws-screenHeight])
+		roundedCube([23.6,34.0,ws],radius=0.5,center=false);
+
+	translate([glass[0],glass[1],0])
+		hull() {
+			translate([0,0,ws-screenHeight])
+				roundedCube([16,31,0.02],radius=0.5,center=true);
+			translate([0,0,-0.01])
+				roundedCube([16+3,31+3,0.02],radius=1.5,center=true);
+		}
+
+	// encoder: body and side tabs, then the knob
+	translate([encoder[0],encoder[1],0]) {
+		translate([0,0,ws-encoderHeight])
+			roundedCube([17,14.5,ws],radius=0.5,center=false);
+
+		cylinder(h=ws*3,d=knobHole,center=true);
+	}
+
+	// 3x6mm switches, each with a print-in-place cap that rests just short
+	// of its plunger
+	for(b = [confirm,back])
+		translate([b[0],b[1],0]) {
+			ledge = ws - switchHeight - 0.3;   // the wall ends just short of the switch body
+			capH  = ws - plungerHeight - 0.3;  // the cap ends just short of the plunger
+			capD  = 5.0;                       // cap diameter on the outside
+			maxD  = 6.4;
+			gap   = 0.45;
+
+			difference() {
+				union() {
+					// switch body
+					translate([0,0,ledge])
+						roundedCube([4.4,7.2,ws],radius=0.5,center=false);
+
+					// cap well, 45 degree sides so the cap can't fall out of the front
+					translate([0,0,-0.01])
+						cylinder(h=ledge+0.02,d1=capD+gap*2,d2=min(capD+gap*2+ledge*2,maxD+gap*2));
+				}
+
+				if(withButtons)
+					translate([0,0,-0.02])
+						cylinder(h=capH,d1=capD,d2=min(capD+capH*2,maxD));
+			}
+		}
 
 	// self tapping holes for M3 screws
 	translate([0,0,1.2])

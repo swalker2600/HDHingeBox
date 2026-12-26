@@ -121,6 +121,7 @@ for(x=[-width/2+10:10:width/2-10])
 | `display-tft240x240round` | none (1.54" round 240x240 TFT) |
 | `display-tft240x240rect` | none (rectangular 240x240 TFT) |
 | `display-tft320x240-2.0in-encoder` | none (2.0" 320x240 TFT + encoder + button board, needs a wall of 5.8 mm or more) |
+| `display-oled128x64-1.3in-encoder-v2` | none (the same 1.3" OLED + encoder + CONFIRM/BACK board, 35.25 x 65 mm, drawn on posts like the TFT one; needs a wall of 5.5 mm or more) |
 | `display-lcd16x2` | none (16x2 character LCD) |
 | `button` | `[rows, cols, span, scale, sides]`: print-in-place buttons for 6x6 micro switches |
 | `holes` | `[size, width, depth, shift]`: 1 hole (no width/depth), 2 holes (width or depth), or 4 holes (both) |
