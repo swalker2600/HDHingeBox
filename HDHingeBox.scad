@@ -1098,16 +1098,16 @@ module coDisplay_oled128x64_1_3inEncoder(ws,throughHole=false,withButtons=true) 
 
 	The knob goes through the wall, so it can stay on the encoder.
 
-	The board size was measured with calipers.  Everything else was worked
-	out from a photo and isn't test printed yet: print a coupon() and check
-	the three heights first.
 */
+
+//coupon(name="display-tft320x240-2.0in-encoder",ws=6,margin=3);
+
 module coDisplay_tft320x240_2_0inEncoder(ws,withButtons=showButtons,
 		screenHeight=3.5,encoderHeight=4.6,buttonHeight=5.0) {
 	w = 59.5;
 	d = 69.2;
-	screwW = 54;     // mounting hole spacing
-	screwD = 63.5;
+	screwW = 53.5;     // mounting hole spacing
+	screwD = 63;
 	knobHole = 15;   // the knob is 13.5
 
 	// the part furthest into the wall is the button
@@ -1176,8 +1176,9 @@ module coDisplay_tft320x240_2_0inEncoder(ws,withButtons=showButtons,
 						cylinder(h=capH,d1=capD,d2=min(capD+capH*2,12.4));
 
 					// the plunger is 6.8
-					translate([0,0,ledge-0.2])
-						cylinder(h=ws,d=7.6);
+                    // with this the button hits the square button frame before it clicks
+					//translate([0,0,ledge-0.2])
+					//	cylinder(h=ws,d=7.6);
 				}
 		}
 	}
