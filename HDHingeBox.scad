@@ -540,7 +540,7 @@ module customAddons(top=0,bottomOnly=false) {
 					else if(name == "standoffs")  aoStandoffs(ws=t,height=a[0],holeSize=a[1],width=a[2],depth=a[3]);
 					else if(name == "estandoffs") aoEStandoffs(ws=t,height=a[0],holeSize=a[1],width=a[2],depth=a[3]);
 					else if(name == "twistcage")  aoTwistCage(ws=t,s=a[0]);
-					else if(name == "pushcage")   aoPushCage(ws=t,s=a[0]);
+					else if(name == "pushcage")   aoPushCage(ws=t,s=a[0],clearance=a[1]);
 					else if(name == "cube")       aoCube(ws=t,w=a[0],d=a[1],h=a[2]);
 					else if(name == "rim")        aoRim(thickness=t,top=top,size=a[0],height=a[1]);
 					else userAddon(name=name,ws=t,args=a,top=top);
@@ -610,18 +610,19 @@ module aoTwistCage(ws,s) {
 		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
-module aoPushCage(ws,s) {
+// clearance - room under the board (default 2, more for a board mounted face down)
+module aoPushCage(ws,s,clearance) {
 	i = partIndex(s);
 	assert(is_num(i) && i >= 0 && i < len(allParts()),str("unknown part: ",s));
 
-	pushCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3]);
+	pushCage(ws=ws,width=allParts()[i][1],depth=allParts()[i][2],boardThickness=allParts()[i][3],
+	         clearance=(clearance) ? clearance : 2);
 
 	translate([0,0,ws])
 		%text(allParts()[i][0],size=3,halign="center",valign="center");
 }
 
-module pushCage(ws,width,depth,boardThickness) {
-	clearance = 2;   // room under the board for through hole pins
+module pushCage(ws,width,depth,boardThickness,clearance=2) {
 	w = width;
 	d = depth;
 	h = 6;
@@ -629,25 +630,44 @@ module pushCage(ws,width,depth,boardThickness) {
 	stepHeight = boardThickness/4;
 	slop = 0.5;
 
+	// more clearance than the normal 2mm: the same cage, raised on straight
+	// posts, with straight inner sides to make room for parts under the board
+	lift = max(clearance-2,0);
+	z0   = ws + lift;
+
 	difference() {
-		translate([0,0,ws])
-			taperedCube([w+tan(angle)*h+1, d+tan(angle)*h+1, h],angle=angle,center=false);
+		union() {
+			translate([0,0,z0])
+				taperedCube([w+tan(angle)*h+1, d+tan(angle)*h+1, h],angle=angle,center=false);
+
+			if(lift)
+				translate([0,0,ws+lift/2])
+					cube([w+tan(angle)*h+1, d+tan(angle)*h+1, lift+0.01],center=true);
+		}
 
 		// teeth that grip the board as it's pushed in
 		for(z=[0:stepHeight:h])
-			translate([0,0,ws+z+stepHeight/2+clearance+0.1])
+			translate([0,0,z0+z+stepHeight/2+2+0.1])
 				taperedCube([w, d-0.5+z*1.75/h, stepHeight],center=true,flip=true,sides=[0,1],angle=angle);
 
-		// cut out depth-wise
-		translate([0,0,ws+h/2])
-			taperedCube([w-4.8, d*2.5, h+0.1],flip=true,angle=angle);
+		if(lift) {
+			// cut out depth-wise and width-wise
+			translate([0,0,ws+(h+lift)/2]) {
+				cube([w-4.8, d*2.5, h+lift+0.1],center=true);
+				cube([w*2.5, d-5, h+lift+0.1],center=true);
+			}
+		} else {
+			// cut out depth-wise
+			translate([0,0,ws+h/2])
+				taperedCube([w-4.8, d*2.5, h+0.1],flip=true,angle=angle);
 
-		// cut out width-wise
-		translate([0,0,ws+h/2])
-			taperedCube([w*2.5, d-5, h+0.1],flip=true,angle=angle);
+			// cut out width-wise
+			translate([0,0,ws+h/2])
+				taperedCube([w*2.5, d-5, h+0.1],flip=true,angle=angle);
+		}
 
 		// slot the board snaps into
-		translate([0,0,ws+clearance+boardThickness/2])
+		translate([0,0,z0+2+boardThickness/2])
 			cube([w+slop, d+slop, boardThickness+0.2],center=true);
 	}
 }
@@ -1153,32 +1173,55 @@ module coDisplay_tft320x240_2_0inEncoder(ws,withButtons=showButtons,
 		cylinder(h=ws*3,d=knobHole,center=true);
 	}
 
-	// 12x12 switch, and a print-in-place cap that sits over its plunger
+	/*
+		12x12 switch, and a print-in-place cap that presses its plunger.
+		Measured: the plunger is 6.8 across, its top is buttonHeight (5.0)
+		from the pcb, it stands 1.8 above the square frame, and it clicks
+		after 0.4 of travel.  The cap rests on the plunger and stands proud
+		of the wall by `proud`, so it clicks before it's pushed flush.
+		With the frame 1.8 down a flat cap can't reach it, so the nub is
+		off (0) by default.
+		The cap is a straight plug with a small 45 degree lip at the back,
+		so it can't fall out of the front.  A wide 45 degree flare curled
+		up when printed, so the lip only sticks out past the hole in front
+		of it by hold mm (it has to clear the gap too).
+	*/
 	translate([button[0],button[1],0]) {
 		ledge = ws - buttonHeight;   // wall left in front of the switch
 		capD  = 9.2;                 // cap diameter on the outside
-		capH  = ledge + 0.9;
-		gap   = 0.45;
+		proud = 0.6;                 // the click is at 0.4, so it clicks 0.2 before flush
+		capH  = ledge + proud;       // the back of the cap, resting on the plunger
+		nub   = 0;                   // a narrower nub on the back, if ever needed
+		nubD  = 5.5;
+		gap   = 0.6;
+		hold  = 0.4;                 // how far the lip overlaps the hole in front of it
+		lip   = gap + hold;          // how far the lip sticks out of the plug, all round
+		lipZ  = max(capH - nub - lip,0.2);  // where the lip starts
 
 		difference() {
 			union() {
 				translate([0,0,ledge])
 					roundedCube([13.6,13.6,ws],radius=0.5,center=false);
 
+				// the well: straight, then opening at 45 degrees for the lip
 				translate([0,0,-0.01])
-					cylinder(h=ledge+0.02,d1=capD+gap*2,d2=capD+gap*2+ledge*2);
+					cylinder(h=lipZ+0.02,d=capD+gap*2);
+				translate([0,0,lipZ])
+					cylinder(h=lip,d1=capD+gap*2,d2=capD+gap*2+lip*2);
+				translate([0,0,lipZ+lip-0.01])
+					cylinder(h=max(ledge-lipZ-lip,0)+0.02,d=capD+gap*2+lip*2);
 			}
 
-			// 45 degree sides: the cap can't fall out of the front
 			if(withButtons)
-				difference() {
+				union() {
 					translate([0,0,-0.02])
-						cylinder(h=capH,d1=capD,d2=min(capD+capH*2,12.4));
+						cylinder(h=lipZ+0.02,d=capD);
+					translate([0,0,lipZ])
+						cylinder(h=lip,d1=capD,d2=capD+lip*2);
 
-					// the plunger is 6.8
-                    // with this the button hits the square button frame before it clicks
-					//translate([0,0,ledge-0.2])
-					//	cylinder(h=ws,d=7.6);
+					// the nub: the only part that reaches the plunger
+					if(nub > 0)
+						cylinder(h=capH,d=nubD);
 				}
 		}
 	}

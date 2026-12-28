@@ -141,7 +141,7 @@ Display names follow `display-TYPE WIDTHxHEIGHT OPTION`, e.g. `display-tft240x24
 |---|---|
 | `standoffs` | `[height, holeSize, width, depth]`: tapered, printable on side walls |
 | `estandoffs` | `[height, holeSize, width, depth]`: external standoffs (side walls only) |
-| `pushcage` | `["part name"]`: push-in board cage (top/bottom only, handles odd shaped boards) |
+| `pushcage` | `["part name", clearance]`: push-in board cage (top/bottom only, handles odd shaped boards). `clearance` is the room under the board, default 2 |
 | `twistcage` | `["part name"]`: twist-lock board cage (works on side walls) |
 | `cube` | `[w, d, h]` |
 | `rim` | `[size, height]` |
